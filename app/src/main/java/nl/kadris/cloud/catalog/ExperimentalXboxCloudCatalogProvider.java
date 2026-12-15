@@ -98,7 +98,7 @@ public final class ExperimentalXboxCloudCatalogProvider implements CatalogProvid
             if (title.isEmpty()) continue;
             String genre = product.optString("ProductGenre", "");
             games.add(new Game(productId, title, genre,
-                Collections.singletonList("Xbox Cloud Gaming"), CloudAvailability.AVAILABLE));
+                Collections.singletonList("Xbox Cloud Gaming"), CloudAvailability.UNKNOWN));
         }
         return Collections.unmodifiableList(games);
     }
