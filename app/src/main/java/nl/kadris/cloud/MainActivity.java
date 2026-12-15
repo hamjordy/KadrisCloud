@@ -140,14 +140,21 @@ public final class MainActivity extends Activity {
             if (device != null && (event.isFromSource(InputDevice.SOURCE_JOYSTICK)
                     || event.isFromSource(InputDevice.SOURCE_GAMEPAD))) {
                 int source = event.getSource();
-                boolean hasLeftStick = device.getMotionRange(MotionEvent.AXIS_X, source) != null
-                    && device.getMotionRange(MotionEvent.AXIS_Y, source) != null;
-                boolean hasRightStick = device.getMotionRange(MotionEvent.AXIS_Z, source) != null
-                    && device.getMotionRange(MotionEvent.AXIS_RZ, source) != null;
+                InputDevice.MotionRange leftRange = device.getMotionRange(MotionEvent.AXIS_X, source);
+                InputDevice.MotionRange leftYRange = device.getMotionRange(MotionEvent.AXIS_Y, source);
+                InputDevice.MotionRange rightRange = device.getMotionRange(MotionEvent.AXIS_Z, source);
+                InputDevice.MotionRange rightYRange = device.getMotionRange(MotionEvent.AXIS_RZ, source);
+                InputDevice.MotionRange hatXRange = device.getMotionRange(MotionEvent.AXIS_HAT_X, source);
+                InputDevice.MotionRange hatYRange = device.getMotionRange(MotionEvent.AXIS_HAT_Y, source);
+                boolean hasLeftStick = leftRange != null && leftYRange != null;
+                boolean hasRightStick = rightRange != null && rightYRange != null;
                 boolean hasLeftTrigger = device.getMotionRange(MotionEvent.AXIS_LTRIGGER, source) != null
                     || device.getMotionRange(MotionEvent.AXIS_BRAKE, source) != null;
                 boolean hasRightTrigger = device.getMotionRange(MotionEvent.AXIS_RTRIGGER, source) != null
                     || device.getMotionRange(MotionEvent.AXIS_GAS, source) != null;
+                boolean hasHat = hatXRange != null || hatYRange != null;
+                float leftFlat = leftRange == null ? 0.15f : leftRange.getFlat();
+                float rightFlat = rightRange == null ? 0.15f : rightRange.getFlat();
                 analogInputFeedback.setText(nl.kadris.cloud.device.AnalogInputSummary.describe(
                     device.getName(),
                     event.getAxisValue(MotionEvent.AXIS_X),
@@ -158,7 +165,10 @@ public final class MainActivity extends Activity {
                         event.getAxisValue(MotionEvent.AXIS_BRAKE)),
                     Math.max(event.getAxisValue(MotionEvent.AXIS_RTRIGGER),
                         event.getAxisValue(MotionEvent.AXIS_GAS)),
-                    hasLeftStick, hasRightStick, hasLeftTrigger, hasRightTrigger));
+                    hasLeftStick, hasRightStick, hasLeftTrigger, hasRightTrigger,
+                    leftFlat, rightFlat,
+                    event.getAxisValue(MotionEvent.AXIS_HAT_X),
+                    event.getAxisValue(MotionEvent.AXIS_HAT_Y), hasHat));
                 return true;
             }
         }
