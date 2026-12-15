@@ -85,6 +85,10 @@ public final class SecureTokenStore {
             .putString(XBOX_GAMERTAG, gamertag == null ? "" : gamertag)
             .putString(XBOX_XUID, xuid == null ? "" : xuid).commit();
     }
+    public synchronized void clearXboxIdentity() {
+        prefs.edit().remove(XBOX_USER_TOKEN).remove(XBOX_XSTS_TOKEN).remove(XBOX_USER_HASH)
+            .remove(XBOX_GAMERTAG).remove(XBOX_XUID).commit();
+    }
     public synchronized boolean hasXboxIdentity() {
         return !prefs.getString(XBOX_USER_TOKEN, "").isEmpty()
             && !prefs.getString(XBOX_XSTS_TOKEN, "").isEmpty()
