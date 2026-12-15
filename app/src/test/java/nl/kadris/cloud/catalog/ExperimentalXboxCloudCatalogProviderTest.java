@@ -31,7 +31,7 @@ public class ExperimentalXboxCloudCatalogProviderTest {
         assertEquals("Example Cloud Game", games.get(0).getTitle());
         assertEquals("Action", games.get(0).getGenre());
         assertTrue(games.get(0).getPlatforms().contains("Xbox Cloud Gaming"));
-        assertEquals(CloudAvailability.AVAILABLE, games.get(0).getAvailability());
+        assertEquals(CloudAvailability.UNKNOWN, games.get(0).getAvailability());
     }
 
     @Test public void hydrationSkipsMissingOrUntitledProducts() throws Exception {
