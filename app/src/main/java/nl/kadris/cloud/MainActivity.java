@@ -45,6 +45,7 @@ import nl.kadris.cloud.account.MicrosoftAuthorizationRequest;
 import nl.kadris.cloud.account.OAuthCallbackValidator;
 import nl.kadris.cloud.account.MicrosoftDeviceCodeClient;
 import nl.kadris.cloud.account.SecureTokenStore;
+import nl.kadris.cloud.account.OAuthTokenMetadata;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
