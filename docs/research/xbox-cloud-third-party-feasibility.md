@@ -151,3 +151,11 @@ Consequently, a supported route would require Microsoft partner approval or a do
 ## Current decision
 
 Continue building Kadris' catalogue and app shell. Treat Xbox account authorization and native cloud streaming as gated experimental work until a Kadris-owned identity flow has been accepted and a real end-to-end stream has succeeded on the target TV. Never represent a green unit test or APK build as proof of a playable Xbox cloud session.
+
+## Controllerinvoer en officiële Xbox-routes (onderzoek bijgewerkt 15 december 2026)
+
+- De officiële Xbox Cloud Gaming-handleiding beschrijft het aansluiten van een compatibele controller via Bluetooth of USB en het starten via een ondersteunde app of browser. Op Android wordt cloudgaming via een ondersteunde browser op xbox.com/play aangeboden; de gepubliceerde Android-minimumversie is Android 12. Zie https://news.xbox.com/en-us/2025/12/19/getting-started-with-xbox-cloud-gaming/.
+- Xbox bevestigde op 4 november 2026 een preview waarbij een telefoon als controller kan dienen op ondersteunde Smart TV-ervaringen. Dit werkt via een browser op de telefoon en moet in de Preview Features-instellingen van de ondersteunde TV-ervaring worden ingeschakeld. Dit is geen algemene third-party controller-API voor Kadris Cloud en mag niet worden nagebootst of als eigen Kadris-functie gepresenteerd. Zie https://news.xbox.com/en-us/2026/11/04/cloud-gaming-inputs-preview/.
+- Xbox noemt specifieke ondersteunde TV-families en modellen (onder andere geselecteerde LG, Samsung, VIDAA en Fire TV-apparaten). Een generieke Android TV-app of TCL-model wordt daarmee niet automatisch officieel ondersteund. Zie https://www.xbox.com/nl-nl/xbox-on-tvs.
+- Ontwerpbesluit: Kadris detecteert lokale Android-invoerapparaten en toont diagnostiek, maar consumeert geen gameplay-input en claimt niet dat input naar een externe Xbox-stream wordt doorgestuurd. Bij starten wordt de officiële Xbox-route geopend; de Xbox-app/ondersteunde browser en Android-afhandeling zijn verantwoordelijk voor controller-routing. Test dit per exact apparaat, OS/firmware, browser en controller.
+- Geen eigen WebRTC-/streamingimplementatie, controller-injectie, verborgen API of protocolreverse-engineering zonder expliciete Microsoft-documentatie en toestemming.
