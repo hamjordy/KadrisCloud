@@ -347,7 +347,7 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams platformParams = new LinearLayout.LayoutParams(0, dp(46), 1f);
         platformParams.leftMargin = dp(8);
         filters.addView(platformFilterButton, platformParams);
-        Button sortButton = actionButton("SORTERING: A–Z");
+        Button sortButton = actionButton(catalogSortDescending ? "SORTERING: Z–A" : "SORTERING: A–Z");
         sortButton.setOnClickListener(v -> {
             catalogSortDescending = !catalogSortDescending;
             sortButton.setText(catalogSortDescending ? "SORTERING: Z–A" : "SORTERING: A–Z");
