@@ -965,19 +965,52 @@ public final class MainActivity extends Activity {
     private void updateControllerStatus() {
         int connectedGamepads = 0;
         int connectedDpads = 0;
+        int physicalDevices = 0;
+        StringBuilder deviceDetails = new StringBuilder();
         for (int deviceId : InputDevice.getDeviceIds()) {
             InputDevice input = InputDevice.getDevice(deviceId);
             if (input == null || input.isVirtual()) continue;
-            if (input.supportsSource(InputDevice.SOURCE_GAMEPAD)
-                    || input.supportsSource(InputDevice.SOURCE_JOYSTICK)) connectedGamepads++;
-            else if (input.supportsSource(InputDevice.SOURCE_DPAD)) connectedDpads++;
+            physicalDevices++;
+            boolean gamepad = input.supportsSource(InputDevice.SOURCE_GAMEPAD)
+                || input.supportsSource(InputDevice.SOURCE_JOYSTICK);
+            boolean dpad = input.supportsSource(InputDevice.SOURCE_DPAD);
+            if (gamepad) connectedGamepads++;
+            if (dpad && !gamepad) connectedDpads++;
+
+            if (deviceDetails.length() > 0) deviceDetails.append("\\n\\n");
+            deviceDetails.append(input.getName());
+            deviceDetails.append(gamepad ? " • GAMEPAD" : dpad ? " • D-PAD" : " • INVOERAPPARAAT");
+            deviceDetails.append("\\nBronnen:");
+            if (input.supportsSource(InputDevice.SOURCE_GAMEPAD)) deviceDetails.append(" gamepad");
+            if (input.supportsSource(InputDevice.SOURCE_JOYSTICK)) deviceDetails.append(" joystick");
+            if (dpad) deviceDetails.append(" D-pad");
+            if (input.supportsSource(InputDevice.SOURCE_KEYBOARD)) deviceDetails.append(" toetsenbord");
+            if (input.supportsSource(InputDevice.SOURCE_MOUSE)) deviceDetails.append(" muis");
+            if (input.supportsSource(InputDevice.SOURCE_TOUCHSCREEN)) deviceDetails.append(" touchscreen");
+            deviceDetails.append("\\nVendor/product: ")
+                .append(String.format(Locale.ROOT, "%04X/%04X", input.getVendorId(), input.getProductId()));
+            if (!input.getMotionRanges().isEmpty()) {
+                deviceDetails.append("\\nAnaloge assen:");
+                for (InputDevice.MotionRange range : input.getMotionRanges()) {
+                    deviceDetails.append(" ").append(MotionEvent.axisToString(range.getAxis()));
+                }
+            }
         }
         boolean gamepadFeature = getPackageManager().hasSystemFeature(PackageManager.FEATURE_GAMEPAD);
         ControllerProfile controller = ControllerProfile.create(
             connectedGamepads, connectedDpads, gamepadFeature);
-        controllerStatusFeedback.setText("BEDIENING • " + controller.getStatus() + "\n"
-            + controller.getSummary()
-            + "\nAangesloten apparaten worden automatisch bijgewerkt. Dit bevestigt niet dat een externe cloudgame de invoer ontvangt.");
+        StringBuilder status = new StringBuilder("BEDIENING • ")
+            .append(controller.getStatus()).append("\\n")
+            .append(controller.getSummary())
+            .append("\\nFysieke invoerapparaten: ").append(physicalDevices)
+            .append("\\nPlatform meldt gamepadfunctie: ").append(gamepadFeature ? "ja" : "nee");
+        if (deviceDetails.length() == 0) {
+            status.append("\\n\\nGeen fysieke invoerapparaten gevonden. Verbind een controller via Bluetooth of USB.");
+        } else {
+            status.append("\\n\\nAPPARAATOVERZICHT\\n").append(deviceDetails);
+        }
+        status.append("\\n\\nApparaten worden automatisch bijgewerkt. Detectie bewijst niet dat een externe cloudgame de invoer ontvangt.");
+        controllerStatusFeedback.setText(status.toString());
     }
 
     private void runXboxEndpointProbe() {
