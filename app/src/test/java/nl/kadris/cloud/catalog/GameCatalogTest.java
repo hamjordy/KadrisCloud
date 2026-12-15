@@ -76,6 +76,30 @@ public class GameCatalogTest {
         }
     }
 
+    @Test public void sortByTitleReturnsAlphabeticalImmutableCopy() {
+        List<Game> source = Arrays.asList(
+            game("1", "Zelda", "Adventure", CloudAvailability.UNKNOWN),
+            game("2", "Halo", "Shooter", CloudAvailability.UNKNOWN),
+            game("3", "Forza", "Racing", CloudAvailability.UNKNOWN));
+        List<Game> sorted = GameCatalog.sortByTitle(source, false);
+        assertEquals(Arrays.asList("Forza", "Halo", "Zelda"),
+            Arrays.asList(sorted.get(0).getTitle(), sorted.get(1).getTitle(), sorted.get(2).getTitle()));
+        assertEquals("Zelda", source.get(0).getTitle());
+        try {
+            sorted.clear();
+            fail("Expected immutable result");
+        } catch (UnsupportedOperationException expected) { }
+    }
+
+    @Test public void sortByTitleSupportsDescendingAndNullInput() {
+        assertTrue(GameCatalog.sortByTitle(null, false).isEmpty());
+        List<Game> sorted = GameCatalog.sortByTitle(Arrays.asList(
+            game("1", "Forza", "Racing", CloudAvailability.UNKNOWN),
+            game("2", "Halo", "Shooter", CloudAvailability.UNKNOWN)), true);
+        assertEquals("Halo", sorted.get(0).getTitle());
+        assertEquals("Forza", sorted.get(1).getTitle());
+    }
+
     @Test public void blankTitleIsRejected() {
         try {
             game("1", "  ", "Action", CloudAvailability.UNKNOWN);
