@@ -74,7 +74,7 @@ public final class MainActivity extends Activity {
     private boolean catalogSortDescending;
     private TextView availabilityFilterButton;
     private TextView platformFilterButton;
-    private static final String[] AVAILABILITY_FILTERS = {"Alle catalogusstatussen", "In cloudcatalogus", "Niet in catalogus", "Onbekend"};
+    private static final String[] AVAILABILITY_FILTERS = {"Alle beschikbaarheidsstatussen", "Bevestigd beschikbaar", "Bevestigd niet beschikbaar", "Onbekend"};
     private static final String[] PLATFORM_FILTERS = {"Alle platforms", "Xbox Cloud Gaming"};
     private final ExecutorService catalogExecutor = Executors.newSingleThreadExecutor();
     private static String pendingOAuthState;
@@ -365,7 +365,7 @@ public final class MainActivity extends Activity {
             @Override public void afterTextChanged(Editable s) { }
         });
 
-        infoCard("CATALOGUS ≠ ACCOUNTRECHT", "Catalogusvermelding is geen speelrecht", "Een titel in de experimentele Xbox-cloudcatalogus is alleen als catalogustitel aangemerkt. Dit bevestigt niet dat jouw account of abonnement de game mag starten. Persoonlijke speelrechten blijven Onbekend totdat een toegestane accountbron dit bevestigt.");
+        infoCard("BESCHIKBAARHEID ≠ ACCOUNTRECHT", "Status wordt niet geraden", "De experimentele feed toont welke titels in de catalogus voorkomen, maar bevestigt geen actuele speelbeschikbaarheid of persoonlijk accountrecht. Daarom blijven die statussen Onbekend totdat een betrouwbare, toegestane bron ze bevestigt.");
     }
 
     private void renderCatalogResults(String query, LinearLayout results) {
