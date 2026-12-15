@@ -6,6 +6,9 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
@@ -264,6 +267,53 @@ public final class MainActivity extends Activity {
         pageHeading("Instellingen", "Voorkeuren en apparaatinformatie.");
         infoCard("APP-VERSIE", "Kadris Cloud 0.1.0", "Vroege ontwikkelversie. Nog niet geschikt als release.");
         infoCard("APPARAAT", "Platform: Android", "TV- en telefoonindeling worden stapsgewijs getest.");
+
+        String[] network = readNetworkStatus();
+        infoCard("NETWERKDIAGNOSTIEK", network[0], network[1]);
+        infoCard("DIAGNOSTIEKDETAIL", "Wat wordt gecontroleerd?",
+            "Dit leest de netwerkstatus van Android: verbindingstype en of Android internet als gevalideerd markeert. Het meet nog geen ping, packet loss of streamsnelheid.");
+    }
+
+    private String[] readNetworkStatus() {
+        ConnectivityManager manager =
+            (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+        if (manager == null) {
+            return new String[] {"Netwerkstatus niet beschikbaar",
+                "Android heeft geen netwerkdiagnostiekservice beschikbaar gesteld."};
+        }
+
+        Network active = manager.getActiveNetwork();
+        if (active == null) {
+            return new String[] {"Niet verbonden",
+                "Android meldt momenteel geen actieve netwerkverbinding."};
+        }
+
+        NetworkCapabilities capabilities = manager.getNetworkCapabilities(active);
+        if (capabilities == null) {
+            return new String[] {"Verbinding onbekend",
+                "Er is een actieve verbinding, maar Android kon de details niet uitlezen."};
+        }
+
+        String type;
+        if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) {
+            type = "Ethernet (netwerkkabel)";
+        } else if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+            type = "Wifi";
+        } else if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) {
+            type = "Mobiel netwerk";
+        } else {
+            type = "Ander verbindingstype";
+        }
+
+        boolean internet = capabilities.hasCapability(
+            NetworkCapabilities.NET_CAPABILITY_INTERNET);
+        boolean validated = capabilities.hasCapability(
+            NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+        String status = validated ? "Internetverbinding gevalideerd"
+            : (internet ? "Internet beschikbaar, nog niet gevalideerd"
+                        : "Geen internettoegang bevestigd");
+        return new String[] {type + " • " + status,
+            "Netwerktype en internetstatus zijn door Android gerapporteerd. Dit is geen snelheidstest."};
     }
 
     private void pageHeading(String heading, String subtitle) {
