@@ -5,6 +5,8 @@
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
     <application
         android:allowBackup="true"
+        android:banner="@drawable/tv_banner"
+        android:icon="@drawable/ic_kadris_cloud"
         android:label="Kadris Cloud"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
