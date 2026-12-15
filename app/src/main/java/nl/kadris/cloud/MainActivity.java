@@ -2,6 +2,7 @@ package nl.kadris.cloud;
 
 import android.app.Activity;
 import android.content.Intent;
+import java.io.InputStream;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -29,6 +30,7 @@ import nl.kadris.cloud.catalog.Game;
 import nl.kadris.cloud.catalog.GameCatalog;
 import nl.kadris.cloud.catalog.CatalogRepository;
 import nl.kadris.cloud.catalog.CatalogSnapshot;
+import nl.kadris.cloud.catalog.CsvCatalogProvider;
 import android.widget.Toast;
 
 public final class MainActivity extends Activity {
@@ -46,6 +48,8 @@ public final class MainActivity extends Activity {
     private LinearLayout navigation;
     private LinearLayout content;
     private int selectedDestination = 0;
+    private static final int REQUEST_IMPORT_CATALOG = 701;
+    private CatalogSnapshot importedCatalog;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -206,6 +210,10 @@ public final class MainActivity extends Activity {
         search.setSingleLine(true);
         content.addView(search, top(8));
 
+        Button importButton = actionButton("IMPORTEER CATALOGUS-CSV");
+        importButton.setOnClickListener(v -> openCatalogPicker());
+        content.addView(importButton, top(12));
+
         LinearLayout results = new LinearLayout(this);
         results.setOrientation(LinearLayout.VERTICAL);
         content.addView(results, top(12));
@@ -223,7 +231,8 @@ public final class MainActivity extends Activity {
 
     private void renderCatalogResults(String query, LinearLayout results) {
         results.removeAllViews();
-        CatalogSnapshot snapshot = CatalogRepository.load(null, System.currentTimeMillis());
+        CatalogSnapshot snapshot = importedCatalog != null ? importedCatalog
+            : CatalogRepository.load(null, System.currentTimeMillis());
         java.util.List<Game> matches = GameCatalog.search(snapshot.getGames(), query);
         if (snapshot.getState() != CatalogSnapshot.State.READY) {
             String title = snapshot.getState() == CatalogSnapshot.State.SOURCE_UNAVAILABLE
@@ -255,6 +264,44 @@ public final class MainActivity extends Activity {
             LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(-1, -2);
             cardParams.topMargin = dp(8);
             results.addView(card, cardParams);
+        }
+    }
+
+    private void openCatalogPicker() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("text/*");
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            startActivityForResult(intent, REQUEST_IMPORT_CATALOG);
+        } catch (Exception exception) {
+            Toast.makeText(this, "Bestandskiezer is niet beschikbaar.", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_IMPORT_CATALOG || resultCode != RESULT_OK
+                || data == null || data.getData() == null) return;
+        Uri uri = data.getData();
+        try {
+            InputStream input = getContentResolver().openInputStream(uri);
+            if (input == null) throw new java.io.IOException("Bestand kon niet worden geopend");
+            importedCatalog = CatalogRepository.load(
+                new CsvCatalogProvider("Lokale CSV-import", input), System.currentTimeMillis());
+            if (importedCatalog.getState() == CatalogSnapshot.State.SOURCE_UNAVAILABLE) {
+                Toast.makeText(this, "CSV kon niet worden ingelezen. Controleer het CSV-formaat.",
+                    Toast.LENGTH_LONG).show();
+            } else {
+                Toast.makeText(this, importedCatalog.getGames().size() + " games ingelezen.",
+                    Toast.LENGTH_LONG).show();
+            }
+            if (selectedDestination == 1) renderPage();
+        } catch (Exception exception) {
+            importedCatalog = null;
+            Toast.makeText(this, "CSV-import mislukt: " + exception.getMessage(),
+                Toast.LENGTH_LONG).show();
+            if (selectedDestination == 1) renderPage();
         }
     }
 
