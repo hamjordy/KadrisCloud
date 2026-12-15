@@ -33,8 +33,16 @@ public final class Game {
     public boolean matches(String query) {
         if (query == null || query.trim().isEmpty()) return true;
         String needle = query.trim().toLowerCase(Locale.ROOT);
-        return title.toLowerCase(Locale.ROOT).contains(needle)
-            || genre.toLowerCase(Locale.ROOT).contains(needle);
+        if (title.toLowerCase(Locale.ROOT).contains(needle)
+                || genre.toLowerCase(Locale.ROOT).contains(needle)) {
+            return true;
+        }
+        for (String platform : platforms) {
+            if (platform != null && platform.toLowerCase(Locale.ROOT).contains(needle)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static String requireText(String value, String field) {
