@@ -38,6 +38,11 @@ import nl.kadris.cloud.catalog.CatalogSnapshotStore;
 import nl.kadris.cloud.catalog.CatalogSyncManager;
 import nl.kadris.cloud.catalog.SharedPreferencesCatalogSnapshotStore;
 import nl.kadris.cloud.catalog.ExperimentalXboxCloudCatalogProvider;
+import nl.kadris.cloud.account.Pkce;
+import nl.kadris.cloud.account.OAuthState;
+import nl.kadris.cloud.account.MicrosoftOAuthConfig;
+import nl.kadris.cloud.account.MicrosoftAuthorizationRequest;
+import nl.kadris.cloud.account.OAuthCallbackValidator;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -65,6 +70,9 @@ public final class MainActivity extends Activity {
     private static final String[] AVAILABILITY_FILTERS = {"Alle statussen", "Beschikbaar", "Niet beschikbaar", "Onbekend"};
     private static final String[] PLATFORM_FILTERS = {"Alle platforms", "Xbox Cloud Gaming"};
     private final ExecutorService catalogExecutor = Executors.newSingleThreadExecutor();
+    private static String pendingOAuthState;
+    private static String pendingPkceVerifier;
+    private TextView accountFeedback;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -82,6 +90,12 @@ public final class MainActivity extends Activity {
         catalogSnapshot = catalogSyncManager.current(System.currentTimeMillis());
         buildApplication();
         refreshCatalogInBackground();
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleMicrosoftCallback(intent);
     }
 
     @Override protected void onDestroy() {
@@ -501,9 +515,75 @@ public final class MainActivity extends Activity {
     }
 
     private void renderAccount() {
-        pageHeading("Account", "Beheer de verbinding met je Microsoft-account.");
-        infoCard("MICROSOFT", "Niet gekoppeld", "Veilige aanmelding wordt pas toegevoegd wanneer de juiste officiële app-flow en machtigingen zijn vastgesteld.");
-        infoCard("ABONNEMENT", "Status onbekend", "We tonen nooit een abonnement als geverifieerd zonder betrouwbare, toegestane bevestiging.");
+        pageHeading("Account", "Koppel je Microsoft-account via de officiële Microsoft-aanmeldpagina.");
+        infoCard("MICROSOFT", "Nog niet gekoppeld",
+            "Kadris Cloud vraagt nooit om je Microsoft-wachtwoord. Aanmelden verloopt via de browser van Microsoft.");
+        Button signIn = actionButton("AANMELDEN BIJ MICROSOFT");
+        signIn.setOnClickListener(v -> beginMicrosoftSignIn());
+        content.addView(signIn, top(14));
+        accountFeedback = text(BuildConfig.MICROSOFT_CLIENT_ID.isEmpty()
+            ? "Aanmelden wacht op de eigen Microsoft-appregistratie van Kadris Cloud."
+            : "Microsoft-aanmelding kan worden gestart. Xbox Cloud-toegang is hiermee nog niet bevestigd.",
+            13, MUTED, false);
+        content.addView(accountFeedback, top(10));
+        infoCard("ABONNEMENT", "Status onbekend",
+            "Een Microsoft-login bewijst niet automatisch dat je Game Pass- of cloudrechten hebt. Die blijven onbekend totdat een toegestane bron ze bevestigt.");
+    }
+
+    private void beginMicrosoftSignIn() {
+        String clientId = BuildConfig.MICROSOFT_CLIENT_ID;
+        if (clientId == null || clientId.trim().isEmpty()) {
+            Toast.makeText(this, "Microsoft-appregistratie ontbreekt nog. Eerst de eigen Kadris Cloud-client registreren.", Toast.LENGTH_LONG).show();
+            if (accountFeedback != null) accountFeedback.setText(
+                "Nog niet gestart: registreer Kadris Cloud als mobiele/public client bij Microsoft en stel de redirect URI kadriscloud://oauth/callback in.");
+            return;
+        }
+        try {
+            String state = OAuthState.newValue();
+            String verifier = Pkce.newVerifier();
+            String challenge = Pkce.challengeFor(verifier);
+            MicrosoftOAuthConfig config = new MicrosoftOAuthConfig(clientId,
+                "kadriscloud://oauth/callback",
+                "https://login.microsoftonline.com/consumers/oauth2/v2.0/",
+                "openid profile offline_access");
+            String authorizationUrl = MicrosoftAuthorizationRequest.buildUrl(config, state, challenge);
+            pendingOAuthState = state;
+            pendingPkceVerifier = verifier;
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(authorizationUrl)));
+            if (accountFeedback != null) accountFeedback.setText(
+                "Microsoft-aanmeldpagina geopend. Na terugkeer wordt de beveiligde callback gecontroleerd.");
+        } catch (Exception exception) {
+            Toast.makeText(this, "Microsoft-aanmelding kon niet worden gestart.", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void handleMicrosoftCallback(Intent intent) {
+        if (intent == null || intent.getData() == null) return;
+        Uri callback = intent.getData();
+        if (!"kadriscloud".equals(callback.getScheme())
+            || !"oauth".equals(callback.getHost())
+            || !"/callback".equals(callback.getPath())) return;
+        String code = OAuthCallbackValidator.authorizationCode(callback.toString(),
+            "kadriscloud://oauth/callback", pendingOAuthState);
+        boolean hasVerifier = pendingPkceVerifier != null;
+        pendingOAuthState = null;
+        pendingPkceVerifier = null;
+        if (code != null && hasVerifier) {
+            Toast.makeText(this,
+                "Microsoft-callback gecontroleerd. Tokenuitwisseling is nog niet ingeschakeld.",
+                Toast.LENGTH_LONG).show();
+            if (selectedDestination != 5) {
+                selectedDestination = 5;
+                renderNavigation();
+                renderPage();
+            }
+            if (accountFeedback != null) accountFeedback.setText(
+                "Callback en state gecontroleerd. Je account is nog niet gekoppeld: tokenuitwisseling en Xbox-autorisatie moeten nog worden afgerond.");
+        } else {
+            Toast.makeText(this, "Microsoft-aanmelding geannuleerd of callback ongeldig.", Toast.LENGTH_LONG).show();
+            if (accountFeedback != null) accountFeedback.setText(
+                "Aanmelding niet voltooid. De callback kwam niet overeen met de verwachte beveiligde aanmeldsessie.");
+        }
     }
 
     private void renderSettings() {
