@@ -18,6 +18,17 @@ public class GameCatalogTest {
         assertEquals("Forza Horizon", GameCatalog.search(games, "FORZA").get(0).getTitle());
     }
 
+    @Test public void searchMatchesSupportedPlatform() {
+        List<Game> games = Arrays.asList(
+            new Game("1", "Forza", "Racing", Arrays.asList("Android TV", "Xbox Cloud Gaming"),
+                CloudAvailability.UNKNOWN),
+            new Game("2", "Halo", "Shooter", Arrays.asList("Android Phone"),
+                CloudAvailability.UNKNOWN));
+        List<Game> matches = GameCatalog.search(games, "CLOUD GAMING");
+        assertEquals(1, matches.size());
+        assertEquals("Forza", matches.get(0).getTitle());
+    }
+
     @Test public void unknownAvailabilityIsNeverReportedAsAvailable() {
         List<Game> games = Arrays.asList(
             game("1", "Known", "Action", CloudAvailability.AVAILABLE),
