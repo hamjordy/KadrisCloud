@@ -14,7 +14,7 @@ android {
         versionCode 1
         versionName '0.1.0'
         // Set only after registering Kadris Cloud as its own Microsoft public client.
-        buildConfigField 'String', 'MICROSOFT_CLIENT_ID', '\"\"'
+        buildConfigField 'String', 'MICROSOFT_CLIENT_ID', '""'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
 
