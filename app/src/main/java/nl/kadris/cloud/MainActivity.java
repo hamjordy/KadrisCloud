@@ -48,7 +48,6 @@ public final class MainActivity extends Activity {
     private LinearLayout navigation;
     private LinearLayout content;
     private int selectedDestination = 0;
-    private static final int REQUEST_IMPORT_CATALOG = 701;
     private CatalogSnapshot importedCatalog;
 
     @Override protected void onCreate(Bundle state) {
@@ -59,7 +58,6 @@ public final class MainActivity extends Activity {
             View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
             | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
         if (state != null) selectedDestination = state.getInt("destination", 0);
-        restoreImportedCatalog();
         buildApplication();
     }
 
@@ -211,10 +209,6 @@ public final class MainActivity extends Activity {
         search.setSingleLine(true);
         content.addView(search, top(8));
 
-        Button importButton = actionButton("IMPORTEER CATALOGUS-CSV");
-        importButton.setOnClickListener(v -> openCatalogPicker());
-        content.addView(importButton, top(12));
-
         LinearLayout results = new LinearLayout(this);
         results.setOrientation(LinearLayout.VERTICAL);
         content.addView(results, top(12));
@@ -251,73 +245,6 @@ public final class MainActivity extends Activity {
         }
         for (Game game : matches) {
             addGameCard(results, game, () -> renderCatalogResults(query, results));
-        }
-    }
-
-    private void openCatalogPicker() {
-        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-        intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType("text/*");
-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        try {
-            startActivityForResult(intent, REQUEST_IMPORT_CATALOG);
-        } catch (Exception exception) {
-            Toast.makeText(this, "Bestandskiezer is niet beschikbaar.", Toast.LENGTH_LONG).show();
-        }
-    }
-
-    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != REQUEST_IMPORT_CATALOG || resultCode != RESULT_OK
-                || data == null || data.getData() == null) return;
-        Uri uri = data.getData();
-        try {
-            getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        } catch (SecurityException ignored) {
-            // Some document providers do not offer persistable grants; the current import can still work.
-        }
-        getSharedPreferences("kadris_catalog", MODE_PRIVATE).edit()
-            .putString("catalog_uri", uri.toString()).apply();
-        loadCatalogFromUri(uri, true);
-    }
-
-    private void restoreImportedCatalog() {
-        String savedUri = getSharedPreferences("kadris_catalog", MODE_PRIVATE)
-            .getString("catalog_uri", null);
-        if (savedUri == null || savedUri.trim().isEmpty()) return;
-        try {
-            loadCatalogFromUri(Uri.parse(savedUri), false);
-        } catch (Exception ignored) {
-            importedCatalog = null;
-        }
-    }
-
-    private void loadCatalogFromUri(Uri uri, boolean showResult) {
-        try {
-            InputStream input = getContentResolver().openInputStream(uri);
-            if (input == null) throw new java.io.IOException("Bestand kon niet worden geopend");
-            importedCatalog = CatalogRepository.load(
-                new CsvCatalogProvider("Lokale CSV-import", input), System.currentTimeMillis());
-            if (showResult) {
-                if (importedCatalog.getState() == CatalogSnapshot.State.SOURCE_UNAVAILABLE) {
-                    Toast.makeText(this, "CSV kon niet worden ingelezen. Controleer het CSV-formaat.",
-                        Toast.LENGTH_LONG).show();
-                } else {
-                    Toast.makeText(this, importedCatalog.getGames().size() + " games ingelezen.",
-                        Toast.LENGTH_LONG).show();
-                }
-            }
-        } catch (Exception exception) {
-            importedCatalog = null;
-            getSharedPreferences("kadris_catalog", MODE_PRIVATE).edit()
-                .remove("catalog_uri").apply();
-            if (showResult) {
-                Toast.makeText(this, "CSV-import mislukt: " + exception.getMessage(),
-                    Toast.LENGTH_LONG).show();
-            }
-        }
-        if (selectedDestination == 1 || selectedDestination == 2 || selectedDestination == 3) {
-            renderPage();
         }
     }
 
