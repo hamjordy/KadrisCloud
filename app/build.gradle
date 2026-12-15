@@ -5,6 +5,7 @@ plugins {
 android {
     namespace 'nl.kadris.cloud'
     compileSdk 35
+    buildFeatures { buildConfig true }
 
     defaultConfig {
         applicationId 'nl.kadris.cloud'
