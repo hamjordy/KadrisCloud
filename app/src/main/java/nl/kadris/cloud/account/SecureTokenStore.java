@@ -93,6 +93,10 @@ public final class SecureTokenStore {
     public synchronized boolean hasExperimentalCloudXstsToken() {
         return !prefs.getString(CLOUD_XSTS_TOKEN, "").isEmpty();
     }
+    /** Removes a prior experimental token before a fresh authorization attempt. */
+    public synchronized void clearExperimentalCloudXstsToken() {
+        prefs.edit().remove(CLOUD_XSTS_TOKEN).commit();
+    }
     public synchronized String readExperimentalCloudXstsToken() throws Exception {
         String value = prefs.getString(CLOUD_XSTS_TOKEN, "");
         return value.isEmpty() ? "" : decrypt(value);
