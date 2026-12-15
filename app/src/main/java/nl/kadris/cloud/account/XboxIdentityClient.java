@@ -33,17 +33,35 @@ public final class XboxIdentityClient {
         JSONObject userResponse = post(USER_AUTH, userRequest);
         XboxUserToken userToken = parseUserToken(userResponse);
 
-        JSONObject xstsRequest = new JSONObject();
-        xstsRequest.put("RelyingParty", "http://xboxlive.com");
-        xstsRequest.put("TokenType", "JWT");
-        JSONObject xstsProperties = new JSONObject();
-        xstsProperties.put("SandboxId", "RETAIL");
-        JSONArray userTokens = new JSONArray();
-        userTokens.put(userToken.token);
-        xstsProperties.put("UserTokens", userTokens);
-        xstsRequest.put("Properties", xstsProperties);
-        JSONObject xstsResponse = post(XSTS_AUTH, xstsRequest);
+        JSONObject xstsResponse = requestXsts(userToken.token, "http://xboxlive.com");
         return parseIdentityResult(userToken.token, xstsResponse);
+    }
+
+    /**
+     * Experimental xCloud-only relying party found in independent protocol research.
+     * This is not a Microsoft-documented public third-party API and may be rejected or change.
+     */
+    public String requestExperimentalCloudXsts(String xboxUserToken) throws Exception {
+        if (xboxUserToken == null || xboxUserToken.trim().isEmpty()) {
+            throw new IllegalArgumentException("Xbox user token is required");
+        }
+        JSONObject response = requestXsts(xboxUserToken, "http://gssv.xboxlive.com/");
+        String token = response.optString("Token", "");
+        if (token.isEmpty()) throw new IllegalArgumentException("Xbox did not return a GSSV XSTS token");
+        return token;
+    }
+
+    private static JSONObject requestXsts(String xboxUserToken, String relyingParty) throws Exception {
+        JSONObject request = new JSONObject();
+        request.put("RelyingParty", relyingParty);
+        request.put("TokenType", "JWT");
+        JSONObject properties = new JSONObject();
+        properties.put("SandboxId", "RETAIL");
+        JSONArray tokens = new JSONArray();
+        tokens.put(xboxUserToken);
+        properties.put("UserTokens", tokens);
+        request.put("Properties", properties);
+        return post(XSTS_AUTH, request);
     }
 
     private static JSONObject post(String endpoint, JSONObject body) throws Exception {
