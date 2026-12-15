@@ -253,10 +253,10 @@ public final class MainActivity extends Activity {
 
         content.addView(text("SYSTEEMSTATUS", 12, MUTED, true), top(22));
         SecureTokenStore accountStore = new SecureTokenStore(this);
-        String microsoftStatus = accountStore.hasTokens() ? "Microsoft-account: gekoppeld"
+        String microsoftStatus = accountStore.hasTokens() ? "Microsoft-token: lokaal opgeslagen"
             : "Microsoft-account: niet gekoppeld";
-        String xboxStatus = accountStore.hasXboxIdentity() ? "Xbox-identiteit: bevestigd"
-            : "Xbox-identiteit: onbekend";
+        String xboxStatus = accountStore.hasXboxIdentity() ? "Xbox-tokens: lokaal opgeslagen (niet live gevalideerd)"
+            : "Xbox-identiteit: niet bevestigd";
         content.addView(text(microsoftStatus + " • " + xboxStatus, 14, WHITE, false), top(8));
         CatalogSnapshot snapshot = catalogSnapshot;
         String catalogStatus = snapshot == null ? "Onbekend"
@@ -538,7 +538,7 @@ public final class MainActivity extends Activity {
         infoCard("MICROSOFT-IDENTITEIT", connected
                 ? tokenExpired ? "Opgeslagen token verlopen" : "Microsoft-token opgeslagen"
                 : "Nog niet gekoppeld",
-            connected ? "Microsoft-identiteit lokaal versleuteld opgeslagen."
+            connected ? "Er staat een Microsoft OAuth-token lokaal versleuteld opgeslagen. Dit bewijst niet dat de Xbox- of streamtoegang werkt."
                 : "De tv toont een tijdelijke code. Rond de aanmelding af op je telefoon via Microsoft.");
         boolean xboxIdentityConnected = store.hasXboxIdentity();
         String gamertag = store.readXboxGamertag();
@@ -546,13 +546,13 @@ public final class MainActivity extends Activity {
                 ? (gamertag.isEmpty() ? "Xbox User + XSTS-token verkregen" : "Gamertag: " + gamertag)
                 : connected ? "Xbox-uitwisseling nog niet bevestigd" : "Niet gekoppeld",
             xboxIdentityConnected
-                ? "Xbox-identiteit bevestigd. Dit algemene XSTS-token bewijst nog geen xCloud-toegang."
+                ? "Xbox User- en XSTS-tokens zijn lokaal opgeslagen. De tokens zijn niet op geldigheid, vervaldatum of daadwerkelijke cloudtoegang getest."
                 : "De Xbox User Token- en XSTS-uitwisseling moet nog slagen.");
         boolean cloudXstsReady = store.hasExperimentalCloudXstsToken();
         infoCard("XCLOUD-AUTORISATIE (EXPERIMENTEEL)", cloudXstsReady
                 ? "GSSV XSTS-token opgeslagen"
                 : "Nog niet bevestigd",
-            "Dit is een niet-officieel gedocumenteerde protocolstap. Zelfs een verkregen GSSV-token is nog geen streamtoken of bewijs van Game Pass-rechten.");
+            "Een opgeslagen experimenteel GSSV-token is niet live gevalideerd. Deze stap is niet officieel gedocumenteerd en bewijst geen streamtoegang of Game Pass-rechten.");
         if (!connected) {
             Button signIn = actionButton("AANMELDEN VIA TELEFOON");
             signIn.setOnClickListener(v -> beginMicrosoftSignIn());
