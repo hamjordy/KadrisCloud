@@ -49,6 +49,9 @@ import nl.kadris.cloud.account.OAuthTokenMetadata;
 import nl.kadris.cloud.account.XboxIdentityClient;
 import nl.kadris.cloud.device.DeviceProfile;
 import nl.kadris.cloud.device.ControllerProfile;
+import nl.kadris.cloud.network.NetworkProbeResult;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import android.view.InputDevice;
 import android.app.UiModeManager;
 import android.content.pm.PackageManager;
@@ -87,6 +90,9 @@ public final class MainActivity extends Activity {
     private static String pendingPkceVerifier;
     private TextView accountFeedback;
     private final ExecutorService authExecutor = Executors.newSingleThreadExecutor();
+    private final ExecutorService diagnosticsExecutor = Executors.newSingleThreadExecutor();
+    private TextView networkProbeFeedback;
+    private boolean networkProbeInProgress;
     private volatile boolean deviceCodePolling;
     private volatile boolean tokenRefreshAttempted;
 
@@ -118,6 +124,7 @@ public final class MainActivity extends Activity {
         catalogExecutor.shutdownNow();
         deviceCodePolling = false;
         authExecutor.shutdownNow();
+        diagnosticsExecutor.shutdownNow();
         super.onDestroy();
     }
 
@@ -861,8 +868,59 @@ public final class MainActivity extends Activity {
 
         String[] network = readNetworkStatus();
         infoCard("NETWERKDIAGNOSTIEK", network[0], network[1]);
+        Button probeButton = actionButton(networkProbeInProgress
+            ? "VERBINDING TESTEN…" : "TEST XBOX-WEBVERBINDING");
+        probeButton.setEnabled(!networkProbeInProgress);
+        probeButton.setOnClickListener(v -> runXboxEndpointProbe());
+        content.addView(probeButton, top(10));
+        networkProbeFeedback = text("Nog geen HTTPS-test uitgevoerd.", 13, MUTED, false);
+        content.addView(networkProbeFeedback, top(8));
         infoCard("DIAGNOSTIEKDETAIL", "Wat wordt gecontroleerd?",
-            "Dit leest de netwerkstatus van Android: verbindingstype en of Android internet als gevalideerd markeert. Het meet nog geen ping, packet loss of streamsnelheid.");
+            "De test meet de tijd voor een HTTPS-verzoek naar xbox.com/play en of de server reageert. Dit is geen pingtest, packet-lossmeting, bandbreedtetest of garantie voor een stabiele cloudstream.");
+    }
+
+    private void runXboxEndpointProbe() {
+        if (networkProbeInProgress) return;
+        networkProbeInProgress = true;
+        renderPage();
+        diagnosticsExecutor.execute(() -> {
+            long started = System.nanoTime();
+            NetworkProbeResult result;
+            HttpURLConnection connection = null;
+            try {
+                connection = (HttpURLConnection) new URL("https://www.xbox.com/play").openConnection();
+                connection.setRequestMethod("GET");
+                connection.setConnectTimeout(6000);
+                connection.setReadTimeout(6000);
+                connection.setInstanceFollowRedirects(true);
+                connection.setRequestProperty("User-Agent", "KadrisCloud-ConnectivityCheck/1.0");
+                int status = connection.getResponseCode();
+                long elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
+                result = NetworkProbeResult.success(status, elapsed);
+            } catch (Exception error) {
+                long elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
+                String detail = error instanceof java.net.SocketTimeoutException
+                    ? "Time-out tijdens verbinden met Xbox."
+                    : "HTTPS-verzoek mislukt: " + error.getClass().getSimpleName();
+                result = NetworkProbeResult.failure(elapsed, detail);
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+            NetworkProbeResult completed = result;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                networkProbeInProgress = false;
+                if (selectedDestination == 6) {
+                    renderPage();
+                    if (networkProbeFeedback != null) {
+                        String message = completed.getStatusLabel() + " • "
+                            + completed.getElapsedMillis() + " ms • HTTP "
+                            + completed.getHttpStatus() + ". " + completed.getDetail();
+                        networkProbeFeedback.setText(message);
+                    }
+                }
+            });
+        });
     }
 
     private String[] readNetworkStatus() {
