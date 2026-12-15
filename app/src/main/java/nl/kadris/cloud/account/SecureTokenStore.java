@@ -17,17 +17,41 @@ public final class SecureTokenStore {
     private static final String ALIAS = "kadris_cloud_oauth_v1";
     private static final String ACCESS = "access";
     private static final String REFRESH = "refresh";
+    private static final String TOKEN_TYPE = "token_type";
+    private static final String SCOPE = "scope";
+    private static final String RECEIVED_AT = "received_at";
+    private static final String EXPIRES_AT = "expires_at";
     private final SharedPreferences prefs;
 
     public SecureTokenStore(Context context) {
         prefs = context.getApplicationContext().getSharedPreferences("kadris_secure_tokens", Context.MODE_PRIVATE);
     }
 
+    /** Legacy overload retained for callers that do not yet have OAuth metadata. */
     public synchronized void save(String accessToken, String refreshToken) throws Exception {
+        save(accessToken, refreshToken, "Bearer", "", 0L, 0L);
+    }
+
+    public synchronized void save(String accessToken, String refreshToken, String tokenType,
+                                  String scope, long receivedAtEpochMillis,
+                                  long expiresInSeconds) throws Exception {
         if (accessToken == null || accessToken.isEmpty()) throw new IllegalArgumentException("Access token is required");
         String access = encrypt(accessToken);
         String refresh = refreshToken == null || refreshToken.isEmpty() ? "" : encrypt(refreshToken);
-        prefs.edit().putString(ACCESS, access).putString(REFRESH, refresh).apply();
+        SharedPreferences.Editor editor = prefs.edit()
+            .putString(ACCESS, access)
+            .putString(REFRESH, refresh)
+            .putString(TOKEN_TYPE, tokenType == null ? "Bearer" : tokenType)
+            .putString(SCOPE, scope == null ? "" : scope);
+        if (receivedAtEpochMillis > 0L && expiresInSeconds > 0L) {
+            OAuthTokenMetadata metadata = new OAuthTokenMetadata(tokenType, scope,
+                receivedAtEpochMillis, expiresInSeconds);
+            editor.putLong(RECEIVED_AT, metadata.getReceivedAtEpochMillis())
+                .putLong(EXPIRES_AT, metadata.getExpiresAtEpochMillis());
+        } else {
+            editor.remove(RECEIVED_AT).remove(EXPIRES_AT);
+        }
+        editor.commit();
     }
 
     public synchronized boolean hasTokens() { return !prefs.getString(ACCESS, "").isEmpty(); }
@@ -37,8 +61,18 @@ public final class SecureTokenStore {
     public synchronized String readRefreshToken() throws Exception {
         String value = prefs.getString(REFRESH, ""); return value.isEmpty() ? "" : decrypt(value);
     }
-    /** Clears local ciphertext; does not revoke tokens remotely. */
-    public synchronized void clear() { prefs.edit().remove(ACCESS).remove(REFRESH).apply(); }
+    public synchronized OAuthTokenMetadata readMetadata() {
+        long received = prefs.getLong(RECEIVED_AT, 0L);
+        long expires = prefs.getLong(EXPIRES_AT, 0L);
+        if (received <= 0L || expires <= received) return null;
+        return new OAuthTokenMetadata(prefs.getString(TOKEN_TYPE, "Bearer"),
+            prefs.getString(SCOPE, ""), received, (expires - received) / 1000L);
+    }
+    /** Clears local ciphertext and metadata; does not revoke tokens remotely. */
+    public synchronized void clear() {
+        prefs.edit().remove(ACCESS).remove(REFRESH).remove(TOKEN_TYPE).remove(SCOPE)
+            .remove(RECEIVED_AT).remove(EXPIRES_AT).commit();
+    }
 
     private String encrypt(String value) throws Exception {
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
