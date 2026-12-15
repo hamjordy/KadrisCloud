@@ -11,10 +11,16 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.text.Editable;
+import android.text.TextWatcher;
+import java.util.Collections;
+import nl.kadris.cloud.catalog.Game;
+import nl.kadris.cloud.catalog.GameCatalog;
 import android.widget.Toast;
 
 public final class MainActivity extends Activity {
@@ -177,9 +183,59 @@ public final class MainActivity extends Activity {
     }
 
     private void renderDiscover() {
-        pageHeading("Ontdekken", "Vind games en controleer waar ze beschikbaar zijn.");
-        infoCard("GAMECATALOGUS", "Nog niet aangesloten", "We bouwen eerst een betrouwbare catalogusbron. Games worden pas als speelbaar getoond wanneer beschikbaarheid gecontroleerd is.");
-        infoCard("ZOEKEN & FILTEREN", "Komt in fase 2", "Zoeken op titel, genre, platform en geverifieerde cloudbeschikbaarheid.");
+        pageHeading("Ontdekken", "Zoek straks in één overzicht naar cloudgames.");
+        TextView label = text("ZOEK IN DE GAMECATALOGUS", 11, PURPLE, true);
+        content.addView(label, top(20));
+
+        EditText search = new EditText(this);
+        search.setSingleLine(true);
+        search.setTextSize(16);
+        search.setTextColor(WHITE);
+        search.setHintTextColor(MUTED);
+        search.setHint("Zoek op gametitel of genre");
+        search.setPadding(dp(16), dp(12), dp(16), dp(12));
+        search.setBackground(rounded(PANEL, Color.rgb(75, 62, 125), 12));
+        search.setSingleLine(true);
+        content.addView(search, top(8));
+
+        LinearLayout results = new LinearLayout(this);
+        results.setOrientation(LinearLayout.VERTICAL);
+        content.addView(results, top(12));
+        renderCatalogResults("", results);
+        search.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                renderCatalogResults(s == null ? "" : s.toString(), results);
+            }
+            @Override public void afterTextChanged(Editable s) { }
+        });
+
+        infoCard("BESCHIKBAARHEID", "Wordt niet geraden", "Een game krijgt alleen de status beschikbaar na bevestiging uit een betrouwbare, actuele bron. Onbekend blijft onbekend.");
+    }
+
+    private void renderCatalogResults(String query, LinearLayout results) {
+        results.removeAllViews();
+        java.util.List<Game> matches = GameCatalog.search(Collections.emptyList(), query);
+        if (matches.isEmpty()) {
+            infoCardIn(results, "CATALOGUS NOG LEEG",
+                query == null || query.trim().isEmpty() ? "Nog geen games geladen" : "Geen resultaten",
+                "De zoekfunctie is aangesloten op het catalogusmodel. Een betrouwbare gamegegevensbron moet nog worden gekoppeld; daarom tonen we geen verzonnen games.");
+            return;
+        }
+        for (Game game : matches) {
+            infoCardIn(results, game.getGenre(), game.getTitle(), game.getAvailability().name());
+        }
+    }
+
+    private void infoCardIn(LinearLayout parent, String heading, String title, String detail) {
+        LinearLayout card = panel();
+        card.setPadding(dp(20), dp(17), dp(20), dp(17));
+        card.addView(text(heading, 11, PURPLE, true));
+        card.addView(text(title, 19, WHITE, true), top(7));
+        card.addView(text(detail, 14, MUTED, false), top(6));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.topMargin = dp(8);
+        parent.addView(card, p);
     }
 
     private void renderLibrary() {
