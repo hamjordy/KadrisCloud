@@ -45,7 +45,7 @@ But a Microsoft identity token is not automatically an Xbox streaming credential
 
 The XStreaming guide uses Xbox app identifiers and protocol details that are not a Kadris Cloud registration. Do not copy another app's client ID, redirect URI, private key, client secret, or impersonate XBLink/Xbox. Do not assume that requesting `xboxlive.signin` in the generic Entra device-code client yields the Sisu/XSTS/GSSV token chain. A live test with a Kadris-owned, permitted public-client registration is required before claiming Xbox account linking works.
 
-Current Kadris status: the generic Microsoft device-code client and TV code UI are implemented and build-tested, but the Client ID is intentionally empty. The flow has not been live-tested. The current SecureTokenStore stores encrypted access/refresh token strings, but does not yet persist expiry, scope, token type, refresh rotation metadata or Xbox Sisu/XSTS/GSSV credentials. Do not call the account fully connected until the Xbox token exchange and a protected Xbox API call succeed.
+Current Kadris status: the generic Microsoft device-code client and TV code UI are implemented and build-tested, but the Client ID is intentionally empty, so live sign-in has not been tested. SecureTokenStore now stores Microsoft access/refresh tokens encrypted with Android Keystore AES-GCM and persists token type, granted scope and expiry. The OAuth client supports refresh-token exchange and persists a rotated refresh token when Microsoft returns one. Kadris now also contains an experimental Xbox user-authentication + XSTS exchange using Microsoft's documented request format; the resulting Xbox user token and XSTS token are encrypted separately. The account UI distinguishes Microsoft identity from Xbox identity and explicitly says XSTS is not an xCloud streaming credential. This exchange has unit-tested response parsing but has not been live-tested with a Kadris-owned Client ID. Do not call the account fully connected for cloud gaming until a permitted xCloud streaming credential and a protected account-specific cloud API call succeed.
 
 ## 3. Account-specific cloud library and entitlement
 
@@ -110,9 +110,10 @@ Consequently, a supported route would require Microsoft partner approval or a do
 ### Gate A — authentication proof
 - Confirm Microsoft app registration type, supported account audience and redirect configuration.
 - Determine whether Xbox consumer sign-in and Xbox-specific scopes are accepted for Kadris' own client ID.
-- Implement the documented Xbox/Sisu flow only if permitted; otherwise stop at Microsoft identity and show Xbox link status as unavailable.
-- Add encrypted, versioned token bundle storage with expiry and refresh rotation.
-- Add explicit sign-out and local credential deletion.
+- Kadris implements the documented Xbox user-authentication and XSTS request formats as an experimental identity exchange; live acceptance remains untested.
+- Add the separate xCloud Sisu/device/title/GSSV authorization chain only if permitted and accepted for Kadris' own registration; never reuse another app's identity.
+- Microsoft and Xbox identity tokens are stored encrypted separately; Microsoft expiry/scope and refresh-token rotation are tracked.
+- Explicit sign-out clears all local token material (it does not remotely revoke tokens).
 
 ### Gate B — account cloud-library proof
 - Obtain an authorized streaming credential without borrowing another app's identity.
