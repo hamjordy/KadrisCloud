@@ -253,6 +253,8 @@ public final class MainActivity extends Activity {
         search.setSingleLine(true);
         content.addView(search, top(8));
 
+        LinearLayout results = new LinearLayout(this);
+        results.setOrientation(LinearLayout.VERTICAL);
         LinearLayout filters = new LinearLayout(this);
         filters.setOrientation(LinearLayout.HORIZONTAL);
         content.addView(filters, top(10));
@@ -273,8 +275,6 @@ public final class MainActivity extends Activity {
         platformParams.leftMargin = dp(8);
         filters.addView(platformFilterButton, platformParams);
 
-        LinearLayout results = new LinearLayout(this);
-        results.setOrientation(LinearLayout.VERTICAL);
         content.addView(results, top(12));
         renderCatalogResults("", results);
         search.addTextChangedListener(new TextWatcher() {
