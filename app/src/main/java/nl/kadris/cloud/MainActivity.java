@@ -48,6 +48,8 @@ import nl.kadris.cloud.account.SecureTokenStore;
 import nl.kadris.cloud.account.OAuthTokenMetadata;
 import nl.kadris.cloud.account.XboxIdentityClient;
 import nl.kadris.cloud.device.DeviceProfile;
+import nl.kadris.cloud.device.ControllerProfile;
+import android.view.InputDevice;
 import android.app.UiModeManager;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
@@ -842,6 +844,20 @@ public final class MainActivity extends Activity {
         infoCard("APPARAATDETECTIE", profile.getFormFactor(), profile.getSummary());
         infoCard("COMPATIBILITEIT", "Nog niet model-gevalideerd",
             "Deze detectie herkent Android TV, maar bevestigt niet dat Xbox Cloud Gaming op dit specifieke tv-model, deze firmware of browser werkt.");
+        int connectedGamepads = 0;
+        int connectedDpads = 0;
+        for (int deviceId : InputDevice.getDeviceIds()) {
+            InputDevice input = InputDevice.getDevice(deviceId);
+            if (input == null || input.isVirtual()) continue;
+            if (input.supportsSource(InputDevice.SOURCE_GAMEPAD)
+                    || input.supportsSource(InputDevice.SOURCE_JOYSTICK)) connectedGamepads++;
+            else if (input.supportsSource(InputDevice.SOURCE_DPAD)) connectedDpads++;
+        }
+        boolean gamepadFeature = getPackageManager().hasSystemFeature(PackageManager.FEATURE_GAMEPAD);
+        ControllerProfile controller = ControllerProfile.create(
+            connectedGamepads, connectedDpads, gamepadFeature);
+        infoCard("BEDIENING", controller.getStatus(), controller.getSummary()
+            + ". Een herkende controller garandeert niet dat elke cloudgame dezelfde knoppen ondersteunt.");
 
         String[] network = readNetworkStatus();
         infoCard("NETWERKDIAGNOSTIEK", network[0], network[1]);
