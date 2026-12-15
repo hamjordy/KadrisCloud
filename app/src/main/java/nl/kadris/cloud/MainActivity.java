@@ -71,6 +71,7 @@ public final class MainActivity extends Activity {
     private CatalogSyncManager catalogSyncManager;
     private int availabilityFilterIndex = 0;
     private int platformFilterIndex = 0;
+    private boolean catalogSortDescending;
     private TextView availabilityFilterButton;
     private TextView platformFilterButton;
     private static final String[] AVAILABILITY_FILTERS = {"Alle catalogusstatussen", "In cloudcatalogus", "Niet in catalogus", "Onbekend"};
@@ -346,6 +347,13 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams platformParams = new LinearLayout.LayoutParams(0, dp(46), 1f);
         platformParams.leftMargin = dp(8);
         filters.addView(platformFilterButton, platformParams);
+        Button sortButton = actionButton("SORTERING: A–Z");
+        sortButton.setOnClickListener(v -> {
+            catalogSortDescending = !catalogSortDescending;
+            sortButton.setText(catalogSortDescending ? "SORTERING: Z–A" : "SORTERING: A–Z");
+            renderCatalogResults(search.getText().toString(), results);
+        });
+        content.addView(sortButton, top(8));
 
         content.addView(results, top(12));
         renderCatalogResults("", results);
@@ -369,7 +377,8 @@ public final class MainActivity extends Activity {
         else if (availabilityFilterIndex == 2) availability = CloudAvailability.UNAVAILABLE;
         else if (availabilityFilterIndex == 3) availability = CloudAvailability.UNKNOWN;
         String platform = platformFilterIndex == 0 ? "" : PLATFORM_FILTERS[platformFilterIndex];
-        java.util.List<Game> matches = GameCatalog.filter(snapshot.getGames(), query, availability, platform);
+        java.util.List<Game> matches = GameCatalog.sortByTitle(
+            GameCatalog.filter(snapshot.getGames(), query, availability, platform), catalogSortDescending);
         if (snapshot.getState() != CatalogSnapshot.State.READY) {
             String title = snapshot.getState() == CatalogSnapshot.State.SOURCE_UNAVAILABLE
                 ? "Geen goedgekeurde gegevensbron"
