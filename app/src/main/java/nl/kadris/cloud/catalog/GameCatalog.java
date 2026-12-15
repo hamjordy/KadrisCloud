@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Comparator;
 
 /** Small, source-agnostic catalog operations; remote data providers can be added separately. */
 public final class GameCatalog {
@@ -44,6 +45,17 @@ public final class GameCatalog {
             matches.add(game);
         }
         return Collections.unmodifiableList(matches);
+    }
+
+    /** Returns an immutable alphabetically sorted copy without mutating the source catalog. */
+    public static List<Game> sortByTitle(List<Game> games, boolean descending) {
+        if (games == null || games.isEmpty()) return Collections.emptyList();
+        List<Game> sorted = new ArrayList<>(games);
+        Comparator<Game> comparator = Comparator.comparing(
+            game -> game.getTitle().toLowerCase(Locale.ROOT));
+        if (descending) comparator = comparator.reversed();
+        sorted.sort(comparator);
+        return Collections.unmodifiableList(sorted);
     }
 
     public static List<Game> confirmedAvailable(List<Game> games) {
