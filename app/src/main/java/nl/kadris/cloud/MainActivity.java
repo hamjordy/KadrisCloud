@@ -229,6 +229,7 @@ public final class MainActivity extends Activity {
                 selectedDestination = destination;
                 renderNavigation();
                 renderPage();
+                focusSelectedNavigationItem();
             });
             item.setOnFocusChangeListener((v, focused) ->
                 item.setBackground(navBackground(destination == selectedDestination, focused)));
@@ -236,6 +237,13 @@ public final class MainActivity extends Activity {
             p.setMargins(0, 0, dp(8), 0);
             navigation.addView(item, p);
         }
+    }
+
+    private void focusSelectedNavigationItem() {
+        navigation.post(() -> {
+            View selected = navigation.getChildAt(selectedDestination);
+            if (selected != null) selected.requestFocus();
+        });
     }
 
     private GradientDrawable navBackground(boolean selected, boolean focused) {
@@ -386,6 +394,8 @@ public final class MainActivity extends Activity {
         TextView button = text(label, 12, WHITE, true);
         button.setGravity(Gravity.CENTER);
         button.setPadding(dp(8), dp(8), dp(8), dp(8));
+        button.setMinimumHeight(dp(48));
+        button.setContentDescription(label);
         button.setFocusable(true);
         button.setClickable(true);
         button.setBackground(rounded(PANEL, Color.rgb(75, 62, 125), 10));
@@ -883,10 +893,13 @@ public final class MainActivity extends Activity {
         card.setClickable(true);
         card.addView(text(heading, 12, PURPLE, true));
         card.addView(text(detail, 14, WHITE, true), top(8));
+        card.setContentDescription(heading + ". " + detail);
+        card.setMinimumHeight(dp(104));
         card.setOnClickListener(v -> {
             selectedDestination = destination;
             renderNavigation();
             renderPage();
+            focusSelectedNavigationItem();
         });
         card.setOnFocusChangeListener((v, focused) ->
             card.setBackground(rounded(focused ? PANEL_FOCUS : PANEL, focused ? PURPLE : Color.rgb(39, 47, 72), 14)));
@@ -907,6 +920,8 @@ public final class MainActivity extends Activity {
         b.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         b.setAllCaps(false);
         b.setPadding(dp(16), dp(8), dp(16), dp(8));
+        b.setMinimumHeight(dp(48));
+        b.setContentDescription(label);
         b.setBackground(rounded(PURPLE, PURPLE, 10));
         b.setFocusable(true);
         b.setOnFocusChangeListener((v, focused) ->
