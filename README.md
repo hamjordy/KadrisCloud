@@ -1,43 +1,39 @@
 # Kadris Cloud
 
-A TV-first cloud-gaming companion and launcher, starting with Android TV / Google TV and expanding to Android phones, Samsung Tizen and LG webOS where platform capabilities and Microsoft-approved access paths permit.
+Kadris Cloud is an independent, TV-first cloud-gaming companion and launcher for Android TV / Google TV, with Android phone support as a future target.
 
-> **Important:** Kadris Cloud is not an Xbox streaming implementation. It will use only documented, authorized Microsoft sign-in and supported Xbox Cloud Gaming launch experiences. It will not scrape private endpoints, extract tokens, impersonate official clients, or bypass DRM, device checks, subscriptions, or regional restrictions.
+**Kadris Cloud is not affiliated with, endorsed by, or an official product of Microsoft or Xbox.** Xbox and Xbox Cloud Gaming are trademarks of their respective owner. References to those services describe compatibility or the destination that a user may choose to open.
 
-## Product goals
-- TV-first, controller- and remote-friendly premium interface.
-- Clearly distinguish verified subscription entitlements from user-selected or unknown status.
-- Browse and filter a catalog with provenance and last-checked timestamps.
-- Launch games only through supported Microsoft experiences.
-- Track Kadris Cloud session time locally; do not present it as official Xbox playtime.
-- Provide diagnostics without promising lag-free streaming.
-- Expand across TV platforms through platform-specific clients, not a false claim of one universal TV app.
+## Product principles
 
-## Platform strategy
-1. Android TV / Google TV — first implementation and device test matrix.
-2. Android phones/tablets — second client, sharing domain logic where practical.
-3. Samsung Tizen and LG webOS — separate clients only after validating app-store rules, browser/runtime capabilities, DRM and supported Xbox Cloud Gaming launch path.
+- Build an original Kadris interface, name, visual identity, and application code.
+- Do not use Microsoft/Xbox logos, icons, game artwork, or other protected assets without permission.
+- Use only supported, authorized sign-in and launch experiences. Never ask for a Microsoft password inside Kadris Cloud, impersonate an official client, bypass DRM, device checks, subscriptions, or regional restrictions, or extract protected stream credentials.
+- Clearly distinguish verified account entitlements from unknown or user-selected status.
+- Track session time locally and label it as Kadris Cloud measured time, not official Xbox playtime.
+- Provide network and controller diagnostics without promising lag-free streaming.
+- Treat platform compatibility as a tested capability matrix, not a universal Smart TV claim.
 
-There is no guarantee that every Smart TV model can run a native client or stream Xbox Cloud Gaming. Compatibility is a tested capability matrix, not a marketing assumption.
+## Catalog status and limitations
 
-## Phase 1 status
-Initial architecture and risk register are in docs/. No application build or device compatibility test is claimed yet.
+The current Android app contains an **experimental** catalog adapter that reads a publicly reachable Xbox Cloud Gaming catalog feed. Microsoft does not document this feed as a supported third-party API. It may change, become unavailable, or be subject to terms and access restrictions. It is not a production-approved integration and must not be represented as one.
 
-## Proposed architecture
-- Presentation: Flutter for Android TV and Android mobile.
-- Identity: Microsoft-supported OAuth flow only; never store Microsoft passwords.
-- Entitlements: official supported source only. If unavailable, show Unknown and provide a clear manual confirmation path; never infer access from a selected plan.
-- Catalog: provider-backed data with source, territory, plan availability evidence, and freshness metadata.
-- Launch: platform adapter that opens the official supported Xbox Cloud Gaming experience.
-- Session tracking: local start/stop timer, explicitly labelled Kadris Cloud measured time.
-- Diagnostics: permitted network metrics; no interception of protected stream traffic.
+A catalog listing is not proof that a particular account owns a game or has the required subscription. The app therefore represents availability as unknown unless it has reliable, authorized evidence. If the experimental feed stops working or its use is not permitted, the app must fall back gracefully rather than circumvent access controls.
 
-## Development principles
-- No green status without an executed test and recorded evidence.
+Game titles and factual metadata may be displayed only in ways permitted by their applicable terms. Game cover art, screenshots, logos, and other creative assets require appropriate rights or a clearly permitted source; public accessibility alone does not grant a reuse licence.
+
+## Current implementation
+
+- Native Android application with TV-oriented navigation and controller/remote support.
+- Catalog browsing, filtering, favorites, local session tracking, and cached catalog snapshots.
+- Experimental Xbox Cloud Gaming catalog provider; not an official Microsoft API.
+- Official cloud-gaming destination opens the Xbox Cloud Gaming website. Kadris Cloud does not claim to implement the protected streaming protocol.
+- Controller input and network diagnostics.
+- Experimental Microsoft identity groundwork; live sign-in and entitlement verification are not production-ready and must not be advertised as working until validated through an approved integration path.
+
+## Development and verification
+
+- Run unit tests and assemble the Android debug APK through the repository's Android GitHub Actions workflow.
+- A green CI build confirms only the checks actually executed by CI. It does not prove real-TV compatibility, controller compatibility on every device, Microsoft authorization, or successful game streaming.
 - Keep secrets out of source control and logs.
-- Prefer capability detection and graceful fallback over device-name assumptions.
-- Build accessibility, TV focus navigation, controller support, and recovery states into the first release.
-- Verify current Microsoft and platform policies before implementing integrations.
-
-## Current state
-Repository initialized with product and technical design documents. Implementation has not started.
+- Review current Microsoft, Google Play, and applicable third-party content terms before release.
