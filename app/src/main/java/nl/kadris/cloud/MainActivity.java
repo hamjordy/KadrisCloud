@@ -67,6 +67,7 @@ public final class MainActivity extends Activity {
     private LinearLayout content;
     private int selectedDestination = 0;
     private CatalogSnapshot catalogSnapshot;
+    private boolean catalogRefreshInProgress;
     private CatalogSyncManager catalogSyncManager;
     private int availabilityFilterIndex = 0;
     private int platformFilterIndex = 0;
@@ -122,6 +123,36 @@ public final class MainActivity extends Activity {
                 if (selectedDestination == 1 || selectedDestination == 2 || selectedDestination == 3) renderPage();
             });
         });
+    }
+
+    private void refreshCatalogManually() {
+        if (catalogRefreshInProgress) return;
+        catalogRefreshInProgress = true;
+        renderPage();
+        catalogExecutor.execute(() -> {
+            CatalogSnapshot refreshed = catalogSyncManager.refresh(System.currentTimeMillis());
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                catalogSnapshot = refreshed;
+                catalogRefreshInProgress = false;
+                renderPage();
+                String message = refreshed.getState() == CatalogSnapshot.State.READY
+                    ? refreshed.getGames().size() + " games bijgewerkt."
+                    : refreshed.getState() == CatalogSnapshot.State.STALE
+                        ? "Bron niet bereikbaar. Eerder opgehaalde catalogus blijft beschikbaar."
+                        : "Catalogus kon niet worden opgehaald. Probeer het later opnieuw.";
+                Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+            });
+        });
+    }
+
+    private void addCatalogRefreshControl() {
+        Button refresh = actionButton(catalogRefreshInProgress
+            ? "CATALOGUS VERNIEUWEN…" : "CATALOGUS VERNIEUWEN");
+        refresh.setEnabled(!catalogRefreshInProgress);
+        refresh.setAlpha(catalogRefreshInProgress ? 0.55f : 1f);
+        refresh.setOnClickListener(v -> refreshCatalogManually());
+        content.addView(refresh, top(12));
     }
 
     @Override protected void onSaveInstanceState(Bundle out) {
@@ -270,7 +301,8 @@ public final class MainActivity extends Activity {
     }
 
     private void renderDiscover() {
-        pageHeading("Ontdekken", "Zoek straks in één overzicht naar cloudgames.");
+        pageHeading("Ontdekken", "Zoek in de automatisch bijgewerkte cloudgamecatalogus.");
+        addCatalogRefreshControl();
         TextView label = text("ZOEK IN DE GAMECATALOGUS", 11, PURPLE, true);
         content.addView(label, top(20));
 
@@ -398,6 +430,7 @@ public final class MainActivity extends Activity {
 
     private void renderLibrary() {
         pageHeading("Bibliotheek", "Je games uit de automatisch bijgewerkte catalogus.");
+        addCatalogRefreshControl();
         if (catalogSnapshot == null || catalogSnapshot.getGames().isEmpty()) {
             infoCard("MIJN GAMES", "Nog geen catalogus geladen",
                 "De experimentele Xbox-cloudcatalogus wordt automatisch opgehaald. Je hoeft op de tv geen bestanden te importeren.");
