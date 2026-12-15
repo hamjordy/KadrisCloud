@@ -21,6 +21,11 @@ public final class SecureTokenStore {
     private static final String SCOPE = "scope";
     private static final String RECEIVED_AT = "received_at";
     private static final String EXPIRES_AT = "expires_at";
+    private static final String XBOX_USER_TOKEN = "xbox_user_token";
+    private static final String XBOX_XSTS_TOKEN = "xbox_xsts_token";
+    private static final String XBOX_USER_HASH = "xbox_user_hash";
+    private static final String XBOX_GAMERTAG = "xbox_gamertag";
+    private static final String XBOX_XUID = "xbox_xuid";
     private final SharedPreferences prefs;
 
     public SecureTokenStore(Context context) {
@@ -68,10 +73,38 @@ public final class SecureTokenStore {
         return new OAuthTokenMetadata(prefs.getString(TOKEN_TYPE, "Bearer"),
             prefs.getString(SCOPE, ""), received, (expires - received) / 1000L);
     }
+    public synchronized void saveXboxIdentity(String userToken, String xstsToken, String userHash,
+                                              String gamertag, String xuid) throws Exception {
+        if (userToken == null || userToken.isEmpty() || xstsToken == null || xstsToken.isEmpty()
+                || userHash == null || userHash.isEmpty()) {
+            throw new IllegalArgumentException("Complete Xbox identity tokens and user hash are required");
+        }
+        prefs.edit().putString(XBOX_USER_TOKEN, encrypt(userToken))
+            .putString(XBOX_XSTS_TOKEN, encrypt(xstsToken))
+            .putString(XBOX_USER_HASH, userHash)
+            .putString(XBOX_GAMERTAG, gamertag == null ? "" : gamertag)
+            .putString(XBOX_XUID, xuid == null ? "" : xuid).commit();
+    }
+    public synchronized boolean hasXboxIdentity() {
+        return !prefs.getString(XBOX_USER_TOKEN, "").isEmpty()
+            && !prefs.getString(XBOX_XSTS_TOKEN, "").isEmpty()
+            && !prefs.getString(XBOX_USER_HASH, "").isEmpty();
+    }
+    public synchronized String readXboxUserHash() { return prefs.getString(XBOX_USER_HASH, ""); }
+    public synchronized String readXboxGamertag() { return prefs.getString(XBOX_GAMERTAG, ""); }
+    public synchronized String readXboxXuid() { return prefs.getString(XBOX_XUID, ""); }
+    public synchronized String readXboxUserToken() throws Exception {
+        String value = prefs.getString(XBOX_USER_TOKEN, ""); return value.isEmpty() ? "" : decrypt(value);
+    }
+    public synchronized String readXboxXstsToken() throws Exception {
+        String value = prefs.getString(XBOX_XSTS_TOKEN, ""); return value.isEmpty() ? "" : decrypt(value);
+    }
     /** Clears local ciphertext and metadata; does not revoke tokens remotely. */
     public synchronized void clear() {
         prefs.edit().remove(ACCESS).remove(REFRESH).remove(TOKEN_TYPE).remove(SCOPE)
-            .remove(RECEIVED_AT).remove(EXPIRES_AT).commit();
+            .remove(RECEIVED_AT).remove(EXPIRES_AT)
+            .remove(XBOX_USER_TOKEN).remove(XBOX_XSTS_TOKEN).remove(XBOX_USER_HASH)
+            .remove(XBOX_GAMERTAG).remove(XBOX_XUID).commit();
     }
 
     private String encrypt(String value) throws Exception {
