@@ -525,8 +525,12 @@ public final class MainActivity extends Activity {
         pageHeading("Account", "Koppel je Microsoft-account via de officiële Microsoft-aanmeldpagina.");
         SecureTokenStore store = new SecureTokenStore(this);
         boolean connected = store.hasTokens();
-        infoCard("MICROSOFT", connected ? "Microsoft-token opgeslagen" : "Nog niet gekoppeld",
-            connected ? "Je token is versleuteld opgeslagen op dit apparaat. Xbox Cloud-rechten zijn hiermee nog niet bevestigd."
+        OAuthTokenMetadata tokenMetadata = store.readMetadata();
+        boolean tokenExpired = tokenMetadata != null && tokenMetadata.isExpired(System.currentTimeMillis());
+        infoCard("MICROSOFT-IDENTITEIT", connected
+                ? tokenExpired ? "Opgeslagen token verlopen" : "Microsoft-token opgeslagen"
+                : "Nog niet gekoppeld",
+            connected ? "Token versleuteld op dit apparaat. Dit bevestigt geen Xbox Sisu/XSTS-streamtoken of Game Pass-recht."
                 : "De tv toont een tijdelijke code. Rond de aanmelding af op je telefoon via Microsoft.");
         if (!connected) {
             Button signIn = actionButton("AANMELDEN VIA TELEFOON");
@@ -537,9 +541,13 @@ public final class MainActivity extends Activity {
             signOut.setOnClickListener(v -> { store.clear(); renderPage(); });
             content.addView(signOut, top(14));
         }
+        String metadataStatus = tokenMetadata == null ? "Tokenvervaldatum/scope niet beschikbaar (oude of onvolledige tokenopslag)."
+            : "Vervalt: " + new SimpleDateFormat("dd-MM-yyyy HH:mm", Locale.getDefault())
+                .format(new Date(tokenMetadata.getExpiresAtEpochMillis()))
+                + " • Scope: " + (tokenMetadata.getScope().isEmpty() ? "niet teruggegeven" : tokenMetadata.getScope());
         accountFeedback = text(BuildConfig.MICROSOFT_CLIENT_ID.isEmpty()
             ? "Nog nodig: de eigen Microsoft Client ID van Kadris Cloud."
-            : connected ? "Microsoft-token lokaal beveiligd opgeslagen."
+            : connected ? metadataStatus
             : "Klaar om Microsoft Device Code-aanmelding te starten.", 13, MUTED, false);
         content.addView(accountFeedback, top(10));
         infoCard("ABONNEMENT", "Status onbekend",
@@ -570,7 +578,9 @@ public final class MainActivity extends Activity {
                     MicrosoftDeviceCodeClient.TokenResult result = client.pollToken(code);
                     if (result.isSuccessful()) {
                         new SecureTokenStore(getApplicationContext()).save(
-                            result.getAccessToken(), result.getRefreshToken());
+                            result.getAccessToken(), result.getRefreshToken(),
+                            result.getTokenType(), result.getScope(),
+                            System.currentTimeMillis(), result.getExpiresInSeconds());
                         deviceCodePolling = false;
                         runOnUiThread(() -> {
                             if (isFinishing() || isDestroyed()) return;
