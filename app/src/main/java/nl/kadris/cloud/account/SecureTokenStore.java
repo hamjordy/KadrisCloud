@@ -23,6 +23,7 @@ public final class SecureTokenStore {
     private static final String EXPIRES_AT = "expires_at";
     private static final String XBOX_USER_TOKEN = "xbox_user_token";
     private static final String XBOX_XSTS_TOKEN = "xbox_xsts_token";
+    private static final String CLOUD_XSTS_TOKEN = "cloud_xsts_token";
     private static final String XBOX_USER_HASH = "xbox_user_hash";
     private static final String XBOX_GAMERTAG = "xbox_gamertag";
     private static final String XBOX_XUID = "xbox_xuid";
@@ -85,9 +86,20 @@ public final class SecureTokenStore {
             .putString(XBOX_GAMERTAG, gamertag == null ? "" : gamertag)
             .putString(XBOX_XUID, xuid == null ? "" : xuid).commit();
     }
+    public synchronized void saveExperimentalCloudXstsToken(String token) throws Exception {
+        if (token == null || token.trim().isEmpty()) throw new IllegalArgumentException("Cloud XSTS token is required");
+        prefs.edit().putString(CLOUD_XSTS_TOKEN, encrypt(token)).commit();
+    }
+    public synchronized boolean hasExperimentalCloudXstsToken() {
+        return !prefs.getString(CLOUD_XSTS_TOKEN, "").isEmpty();
+    }
+    public synchronized String readExperimentalCloudXstsToken() throws Exception {
+        String value = prefs.getString(CLOUD_XSTS_TOKEN, "");
+        return value.isEmpty() ? "" : decrypt(value);
+    }
     public synchronized void clearXboxIdentity() {
         prefs.edit().remove(XBOX_USER_TOKEN).remove(XBOX_XSTS_TOKEN).remove(XBOX_USER_HASH)
-            .remove(XBOX_GAMERTAG).remove(XBOX_XUID).commit();
+            .remove(XBOX_GAMERTAG).remove(XBOX_XUID).remove(CLOUD_XSTS_TOKEN).commit();
     }
     public synchronized boolean hasXboxIdentity() {
         return !prefs.getString(XBOX_USER_TOKEN, "").isEmpty()
@@ -108,7 +120,7 @@ public final class SecureTokenStore {
         prefs.edit().remove(ACCESS).remove(REFRESH).remove(TOKEN_TYPE).remove(SCOPE)
             .remove(RECEIVED_AT).remove(EXPIRES_AT)
             .remove(XBOX_USER_TOKEN).remove(XBOX_XSTS_TOKEN).remove(XBOX_USER_HASH)
-            .remove(XBOX_GAMERTAG).remove(XBOX_XUID).commit();
+            .remove(XBOX_GAMERTAG).remove(XBOX_XUID).remove(CLOUD_XSTS_TOKEN).commit();
     }
 
     private String encrypt(String value) throws Exception {
