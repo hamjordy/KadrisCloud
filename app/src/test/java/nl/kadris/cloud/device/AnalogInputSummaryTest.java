@@ -22,6 +22,15 @@ public class AnalogInputSummaryTest {
         assertTrue(summary.contains("Rechts: midden / midden"));
     }
 
+    @Test public void marksUnsupportedAxesAsNotPresent() {
+        String summary = AnalogInputSummary.describe("Basic Pad",
+            0f, 0f, 0f, 0f, 0f, 0f, true, false, false, true);
+        assertTrue(summary.contains("Links: midden / midden"));
+        assertTrue(summary.contains("Rechts: niet aanwezig"));
+        assertTrue(summary.contains("L2: niet aanwezig"));
+        assertTrue(summary.contains("R2: 0%"));
+    }
+
     @Test public void clampsTriggerValues() {
         String summary = AnalogInputSummary.describe("Pad",
             0f, 0f, 0f, 0f, -0.5f, 1.5f);

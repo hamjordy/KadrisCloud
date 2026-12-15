@@ -139,6 +139,15 @@ public final class MainActivity extends Activity {
             InputDevice device = event.getDevice();
             if (device != null && (event.isFromSource(InputDevice.SOURCE_JOYSTICK)
                     || event.isFromSource(InputDevice.SOURCE_GAMEPAD))) {
+                int source = event.getSource();
+                boolean hasLeftStick = device.getMotionRange(MotionEvent.AXIS_X, source) != null
+                    && device.getMotionRange(MotionEvent.AXIS_Y, source) != null;
+                boolean hasRightStick = device.getMotionRange(MotionEvent.AXIS_Z, source) != null
+                    && device.getMotionRange(MotionEvent.AXIS_RZ, source) != null;
+                boolean hasLeftTrigger = device.getMotionRange(MotionEvent.AXIS_LTRIGGER, source) != null
+                    || device.getMotionRange(MotionEvent.AXIS_BRAKE, source) != null;
+                boolean hasRightTrigger = device.getMotionRange(MotionEvent.AXIS_RTRIGGER, source) != null
+                    || device.getMotionRange(MotionEvent.AXIS_GAS, source) != null;
                 analogInputFeedback.setText(nl.kadris.cloud.device.AnalogInputSummary.describe(
                     device.getName(),
                     event.getAxisValue(MotionEvent.AXIS_X),
@@ -148,7 +157,8 @@ public final class MainActivity extends Activity {
                     Math.max(event.getAxisValue(MotionEvent.AXIS_LTRIGGER),
                         event.getAxisValue(MotionEvent.AXIS_BRAKE)),
                     Math.max(event.getAxisValue(MotionEvent.AXIS_RTRIGGER),
-                        event.getAxisValue(MotionEvent.AXIS_GAS))));
+                        event.getAxisValue(MotionEvent.AXIS_GAS)),
+                    hasLeftStick, hasRightStick, hasLeftTrigger, hasRightTrigger));
                 return true;
             }
         }

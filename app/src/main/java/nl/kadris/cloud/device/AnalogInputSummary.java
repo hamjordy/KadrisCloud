@@ -10,13 +10,25 @@ public final class AnalogInputSummary {
 
     public static String describe(String deviceName, float leftX, float leftY,
             float rightX, float rightY, float leftTrigger, float rightTrigger) {
+        return describe(deviceName, leftX, leftY, rightX, rightY, leftTrigger, rightTrigger,
+            true, true, true, true);
+    }
+
+    public static String describe(String deviceName, float leftX, float leftY,
+            float rightX, float rightY, float leftTrigger, float rightTrigger,
+            boolean hasLeftStick, boolean hasRightStick,
+            boolean hasLeftTrigger, boolean hasRightTrigger) {
         String device = deviceName == null || deviceName.trim().isEmpty()
             ? "Onbekende controller" : deviceName.trim();
+        String left = hasLeftStick
+            ? direction(leftX, true) + " / " + direction(leftY, false) : "niet aanwezig";
+        String right = hasRightStick
+            ? direction(rightX, true) + " / " + direction(rightY, false) : "niet aanwezig";
         return String.format(Locale.ROOT,
-            "%s • Links: %s / %s • Rechts: %s / %s • L2: %s • R2: %s",
-            device, direction(leftX, true), direction(leftY, false),
-            direction(rightX, true), direction(rightY, false),
-            percent(leftTrigger), percent(rightTrigger));
+            "%s • Links: %s • Rechts: %s • L2: %s • R2: %s",
+            device, left, right,
+            hasLeftTrigger ? percent(leftTrigger) : "niet aanwezig",
+            hasRightTrigger ? percent(rightTrigger) : "niet aanwezig");
     }
 
     private static String direction(float value, boolean horizontal) {
