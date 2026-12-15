@@ -31,6 +31,7 @@ import java.util.Date;
 import java.util.Locale;
 import nl.kadris.cloud.catalog.Game;
 import nl.kadris.cloud.catalog.GameCatalog;
+import nl.kadris.cloud.catalog.CloudAvailability;
 import nl.kadris.cloud.catalog.CatalogSnapshot;
 import android.widget.Toast;
 import nl.kadris.cloud.catalog.CatalogSnapshotStore;
@@ -56,6 +57,12 @@ public final class MainActivity extends Activity {
     private int selectedDestination = 0;
     private CatalogSnapshot catalogSnapshot;
     private CatalogSyncManager catalogSyncManager;
+    private int availabilityFilterIndex = 0;
+    private int platformFilterIndex = 0;
+    private TextView availabilityFilterButton;
+    private TextView platformFilterButton;
+    private static final String[] AVAILABILITY_FILTERS = {"Alle statussen", "Beschikbaar", "Niet beschikbaar", "Onbekend"};
+    private static final String[] PLATFORM_FILTERS = {"Alle platforms", "Android TV", "Android Phone"};
     private final ExecutorService catalogExecutor = Executors.newSingleThreadExecutor();
 
     @Override protected void onCreate(Bundle state) {
@@ -246,6 +253,26 @@ public final class MainActivity extends Activity {
         search.setSingleLine(true);
         content.addView(search, top(8));
 
+        LinearLayout filters = new LinearLayout(this);
+        filters.setOrientation(LinearLayout.HORIZONTAL);
+        content.addView(filters, top(10));
+        availabilityFilterButton = filterButton(AVAILABILITY_FILTERS[availabilityFilterIndex]);
+        availabilityFilterButton.setOnClickListener(v -> {
+            availabilityFilterIndex = (availabilityFilterIndex + 1) % AVAILABILITY_FILTERS.length;
+            availabilityFilterButton.setText(AVAILABILITY_FILTERS[availabilityFilterIndex]);
+            renderCatalogResults(search.getText().toString(), results);
+        });
+        platformFilterButton = filterButton(PLATFORM_FILTERS[platformFilterIndex]);
+        platformFilterButton.setOnClickListener(v -> {
+            platformFilterIndex = (platformFilterIndex + 1) % PLATFORM_FILTERS.length;
+            platformFilterButton.setText(PLATFORM_FILTERS[platformFilterIndex]);
+            renderCatalogResults(search.getText().toString(), results);
+        });
+        filters.addView(availabilityFilterButton, new LinearLayout.LayoutParams(0, dp(46), 1f));
+        LinearLayout.LayoutParams platformParams = new LinearLayout.LayoutParams(0, dp(46), 1f);
+        platformParams.leftMargin = dp(8);
+        filters.addView(platformFilterButton, platformParams);
+
         LinearLayout results = new LinearLayout(this);
         results.setOrientation(LinearLayout.VERTICAL);
         content.addView(results, top(12));
@@ -265,7 +292,12 @@ public final class MainActivity extends Activity {
         results.removeAllViews();
         CatalogSnapshot snapshot = catalogSnapshot != null ? catalogSnapshot
             : catalogSyncManager.current(System.currentTimeMillis());
-        java.util.List<Game> matches = GameCatalog.search(snapshot.getGames(), query);
+        CloudAvailability availability = null;
+        if (availabilityFilterIndex == 1) availability = CloudAvailability.AVAILABLE;
+        else if (availabilityFilterIndex == 2) availability = CloudAvailability.UNAVAILABLE;
+        else if (availabilityFilterIndex == 3) availability = CloudAvailability.UNKNOWN;
+        String platform = platformFilterIndex == 0 ? "" : PLATFORM_FILTERS[platformFilterIndex];
+        java.util.List<Game> matches = GameCatalog.filter(snapshot.getGames(), query, availability, platform);
         if (snapshot.getState() != CatalogSnapshot.State.READY) {
             String title = snapshot.getState() == CatalogSnapshot.State.SOURCE_UNAVAILABLE
                 ? "Geen goedgekeurde gegevensbron"
@@ -284,6 +316,19 @@ public final class MainActivity extends Activity {
         for (Game game : matches) {
             addGameCard(results, game, () -> renderCatalogResults(query, results));
         }
+    }
+
+    private TextView filterButton(String label) {
+        TextView button = text(label, 12, WHITE, true);
+        button.setGravity(Gravity.CENTER);
+        button.setPadding(dp(8), dp(8), dp(8), dp(8));
+        button.setFocusable(true);
+        button.setClickable(true);
+        button.setBackground(rounded(PANEL, Color.rgb(75, 62, 125), 10));
+        button.setOnFocusChangeListener((v, focused) ->
+            button.setBackground(rounded(focused ? PANEL_FOCUS : PANEL,
+                focused ? PURPLE : Color.rgb(75, 62, 125), 10)));
+        return button;
     }
 
     private void infoCardIn(LinearLayout parent, String heading, String title, String detail) {
