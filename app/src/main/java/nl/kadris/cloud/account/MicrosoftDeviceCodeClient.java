@@ -68,9 +68,25 @@ public final class MicrosoftDeviceCodeClient {
             return TokenResult.error("invalid_token_response",
                 "Microsoft did not return an access token.");
         }
-        return TokenResult.success(accessToken, json.optString("refresh_token", ""),
-            json.optString("token_type", "Bearer"), json.optLong("expires_in", 0L),
-            json.optString("scope", ""));
+        return TokenResult.fromJson(json);
+    }
+
+    /** Refreshes a Microsoft OAuth access token. The caller must persist any rotated refresh token. */
+    public TokenResult refreshAccessToken(String refreshToken, String grantedScope) throws Exception {
+        if (refreshToken == null || refreshToken.trim().isEmpty()) {
+            throw new IllegalArgumentException("A refresh token is required");
+        }
+        String requestedScope = grantedScope == null || grantedScope.trim().isEmpty()
+            ? scope : grantedScope.trim();
+        JSONObject json = post(authority + "token",
+            "client_id=" + enc(clientId)
+                + "&grant_type=" + enc("refresh_token")
+                + "&refresh_token=" + enc(refreshToken)
+                + "&scope=" + enc(requestedScope));
+        if (json.has("error")) {
+            return TokenResult.error(json.optString("error"), json.optString("error_description"));
+        }
+        return TokenResult.fromJson(json);
     }
 
     private static JSONObject post(String endpoint, String body) throws Exception {
@@ -177,6 +193,13 @@ public final class MicrosoftDeviceCodeClient {
             this.errorDescription = errorDescription;
         }
 
+        static TokenResult fromJson(JSONObject json) {
+            String access = json == null ? "" : json.optString("access_token", "");
+            if (access.isEmpty()) return error("invalid_token_response", "Microsoft did not return an access token.");
+            return success(access, json.optString("refresh_token", ""),
+                json.optString("token_type", "Bearer"), json.optLong("expires_in", 0L),
+                json.optString("scope", ""));
+        }
         static TokenResult success(String access, String refresh, String type, long expiry, String scope) {
             return new TokenResult(true, access, refresh, type, expiry, scope, "", "");
         }
