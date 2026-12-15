@@ -72,7 +72,7 @@ public final class MainActivity extends Activity {
     private int platformFilterIndex = 0;
     private TextView availabilityFilterButton;
     private TextView platformFilterButton;
-    private static final String[] AVAILABILITY_FILTERS = {"Alle statussen", "Beschikbaar", "Niet beschikbaar", "Onbekend"};
+    private static final String[] AVAILABILITY_FILTERS = {"Alle catalogusstatussen", "In cloudcatalogus", "Niet in catalogus", "Onbekend"};
     private static final String[] PLATFORM_FILTERS = {"Alle platforms", "Xbox Cloud Gaming"};
     private final ExecutorService catalogExecutor = Executors.newSingleThreadExecutor();
     private static String pendingOAuthState;
@@ -317,7 +317,7 @@ public final class MainActivity extends Activity {
             @Override public void afterTextChanged(Editable s) { }
         });
 
-        infoCard("BESCHIKBAARHEID", "Wordt niet geraden", "Een game krijgt alleen de status beschikbaar na bevestiging uit een betrouwbare, actuele bron. Onbekend blijft onbekend.");
+        infoCard("CATALOGUS ≠ ACCOUNTRECHT", "Catalogusvermelding is geen speelrecht", "Een titel in de experimentele Xbox-cloudcatalogus is alleen als catalogustitel aangemerkt. Dit bevestigt niet dat jouw account of abonnement de game mag starten. Persoonlijke speelrechten blijven Onbekend totdat een toegestane accountbron dit bevestigt.");
     }
 
     private void renderCatalogResults(String query, LinearLayout results) {
@@ -372,6 +372,12 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
         p.topMargin = dp(8);
         parent.addView(card, p);
+    }
+
+    private String catalogAvailabilityLabel(CloudAvailability availability) {
+        if (availability == CloudAvailability.AVAILABLE) return "Opgenomen (accountrecht onbekend)";
+        if (availability == CloudAvailability.UNAVAILABLE) return "Niet opgenomen";
+        return "Onbekend";
     }
 
     private String catalogStateLabel(CatalogSnapshot.State state) {
@@ -436,7 +442,7 @@ public final class MainActivity extends Activity {
         card.setPadding(dp(18), dp(15), dp(18), dp(15));
         card.addView(text(game.getGenre().isEmpty() ? "GENRE ONBEKEND" : game.getGenre(), 11, PURPLE, true));
         card.addView(text(game.getTitle(), 19, WHITE, true), top(6));
-        card.addView(text("Beschikbaarheid: " + game.getAvailability().name(), 13, MUTED, false), top(5));
+        card.addView(text("Cloudcatalogus: " + catalogAvailabilityLabel(game.getAvailability()), 13, MUTED, false), top(5));
         String platforms = game.getPlatforms().isEmpty() ? "Platform niet opgegeven"
             : android.text.TextUtils.join(" • ", game.getPlatforms());
         card.addView(text(platforms, 12, MUTED, false), top(5));
