@@ -81,14 +81,27 @@ public final class MainActivity extends Activity {
         navigation.setOrientation(LinearLayout.HORIZONTAL);
         navScroll.addView(navigation);
 
+        ScrollView pageScroll = new ScrollView(this);
+        pageScroll.setFillViewport(true);
+        pageScroll.setClipToPadding(false);
+        pageScroll.setVerticalScrollBarEnabled(false);
+        LinearLayout.LayoutParams contentParams = new LinearLayout.LayoutParams(-1, 0, 1);
+        contentParams.topMargin = dp(12);
+        root.addView(pageScroll, contentParams);
+
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setFocusable(false);
-        LinearLayout.LayoutParams contentParams = new LinearLayout.LayoutParams(-1, 0, 1);
-        contentParams.topMargin = dp(12);
-        root.addView(content, contentParams);
+        content.setPadding(0, 0, 0, dp(18));
+        pageScroll.addView(content, new ScrollView.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
         renderNavigation();
         renderPage();
+        navigation.post(() -> {
+            View selected = navigation.getChildAt(selectedDestination);
+            if (selected != null) selected.requestFocus();
+        });
     }
 
     private void renderNavigation() {
