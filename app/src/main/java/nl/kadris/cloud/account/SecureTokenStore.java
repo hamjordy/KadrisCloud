@@ -1,0 +1,70 @@
+package nl.kadris.cloud.account;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
+import android.util.Base64;
+import java.nio.charset.StandardCharsets;
+import java.security.KeyStore;
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
+
+/** Encrypts OAuth tokens with a non-exportable Android Keystore AES-GCM key. */
+public final class SecureTokenStore {
+    private static final String ALIAS = "kadris_cloud_oauth_v1";
+    private static final String ACCESS = "access";
+    private static final String REFRESH = "refresh";
+    private final SharedPreferences prefs;
+
+    public SecureTokenStore(Context context) {
+        prefs = context.getApplicationContext().getSharedPreferences("kadris_secure_tokens", Context.MODE_PRIVATE);
+    }
+
+    public synchronized void save(String accessToken, String refreshToken) throws Exception {
+        if (accessToken == null || accessToken.isEmpty()) throw new IllegalArgumentException("Access token is required");
+        String access = encrypt(accessToken);
+        String refresh = refreshToken == null || refreshToken.isEmpty() ? "" : encrypt(refreshToken);
+        prefs.edit().putString(ACCESS, access).putString(REFRESH, refresh).apply();
+    }
+
+    public synchronized boolean hasTokens() { return !prefs.getString(ACCESS, "").isEmpty(); }
+    public synchronized String readAccessToken() throws Exception {
+        String value = prefs.getString(ACCESS, ""); return value.isEmpty() ? "" : decrypt(value);
+    }
+    public synchronized String readRefreshToken() throws Exception {
+        String value = prefs.getString(REFRESH, ""); return value.isEmpty() ? "" : decrypt(value);
+    }
+    /** Clears local ciphertext; does not revoke tokens remotely. */
+    public synchronized void clear() { prefs.edit().remove(ACCESS).remove(REFRESH).apply(); }
+
+    private String encrypt(String value) throws Exception {
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.ENCRYPT_MODE, key());
+        byte[] encrypted = cipher.doFinal(value.getBytes(StandardCharsets.UTF_8));
+        return Base64.encodeToString(cipher.getIV(), Base64.NO_WRAP) + ":"
+            + Base64.encodeToString(encrypted, Base64.NO_WRAP);
+    }
+    private String decrypt(String value) throws Exception {
+        String[] parts = value.split(":", 2);
+        if (parts.length != 2) throw new IllegalStateException("Invalid encrypted token");
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.DECRYPT_MODE, key(),
+            new GCMParameterSpec(128, Base64.decode(parts[0], Base64.NO_WRAP)));
+        return new String(cipher.doFinal(Base64.decode(parts[1], Base64.NO_WRAP)), StandardCharsets.UTF_8);
+    }
+    private SecretKey key() throws Exception {
+        KeyStore store = KeyStore.getInstance("AndroidKeyStore"); store.load(null);
+        java.security.Key existing = store.getKey(ALIAS, null);
+        if (existing instanceof SecretKey) return (SecretKey) existing;
+        KeyGenerator generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+        generator.init(new KeyGenParameterSpec.Builder(ALIAS,
+            KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setRandomizedEncryptionRequired(true).build());
+        return generator.generateKey();
+    }
+}
