@@ -53,6 +53,7 @@ import nl.kadris.cloud.network.NetworkProbeResult;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import android.view.InputDevice;
+import android.hardware.input.InputManager;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import nl.kadris.cloud.device.InputEventSummary;
@@ -97,6 +98,12 @@ public final class MainActivity extends Activity {
     private TextView networkProbeFeedback;
     private TextView inputEventFeedback;
     private TextView analogInputFeedback;
+    private TextView controllerStatusFeedback;
+    private final InputManager.InputDeviceListener inputDeviceListener = new InputManager.InputDeviceListener() {
+        @Override public void onInputDeviceAdded(int deviceId) { refreshControllerStatusIfVisible(); }
+        @Override public void onInputDeviceRemoved(int deviceId) { refreshControllerStatusIfVisible(); }
+        @Override public void onInputDeviceChanged(int deviceId) { refreshControllerStatusIfVisible(); }
+    };
     private boolean networkProbeInProgress;
     private volatile boolean deviceCodePolling;
     private volatile boolean tokenRefreshAttempted;
@@ -116,6 +123,8 @@ public final class MainActivity extends Activity {
             store, 6L * 60L * 60L * 1000L);
         catalogSnapshot = catalogSyncManager.current(System.currentTimeMillis());
         buildApplication();
+        InputManager inputManager = (InputManager) getSystemService(INPUT_SERVICE);
+        if (inputManager != null) inputManager.registerInputDeviceListener(inputDeviceListener, null);
         refreshCatalogInBackground();
     }
 
@@ -190,6 +199,8 @@ public final class MainActivity extends Activity {
         deviceCodePolling = false;
         authExecutor.shutdownNow();
         diagnosticsExecutor.shutdownNow();
+        InputManager inputManager = (InputManager) getSystemService(INPUT_SERVICE);
+        if (inputManager != null) inputManager.unregisterInputDeviceListener(inputDeviceListener);
         super.onDestroy();
     }
 
@@ -916,20 +927,9 @@ public final class MainActivity extends Activity {
         infoCard("APPARAATDETECTIE", profile.getFormFactor(), profile.getSummary());
         infoCard("COMPATIBILITEIT", "Nog niet model-gevalideerd",
             "Deze detectie herkent Android TV, maar bevestigt niet dat Xbox Cloud Gaming op dit specifieke tv-model, deze firmware of browser werkt.");
-        int connectedGamepads = 0;
-        int connectedDpads = 0;
-        for (int deviceId : InputDevice.getDeviceIds()) {
-            InputDevice input = InputDevice.getDevice(deviceId);
-            if (input == null || input.isVirtual()) continue;
-            if (input.supportsSource(InputDevice.SOURCE_GAMEPAD)
-                    || input.supportsSource(InputDevice.SOURCE_JOYSTICK)) connectedGamepads++;
-            else if (input.supportsSource(InputDevice.SOURCE_DPAD)) connectedDpads++;
-        }
-        boolean gamepadFeature = getPackageManager().hasSystemFeature(PackageManager.FEATURE_GAMEPAD);
-        ControllerProfile controller = ControllerProfile.create(
-            connectedGamepads, connectedDpads, gamepadFeature);
-        infoCard("BEDIENING", controller.getStatus(), controller.getSummary()
-            + ". Een herkende controller garandeert niet dat elke cloudgame dezelfde knoppen ondersteunt.");
+        controllerStatusFeedback = text("", 14, MUTED, false);
+        content.addView(controllerStatusFeedback, top(10));
+        updateControllerStatus();
         inputEventFeedback = text("Druk op een knop om de ontvangen invoer en het apparaat te controleren.", 13, MUTED, false);
         content.addView(inputEventFeedback, top(8));
         infoCard("INVOERTEST", "Live knopdiagnostiek",
@@ -951,6 +951,31 @@ public final class MainActivity extends Activity {
         content.addView(networkProbeFeedback, top(8));
         infoCard("DIAGNOSTIEKDETAIL", "Wat wordt gecontroleerd?",
             "De test meet de tijd voor een HTTPS-verzoek naar xbox.com/play en of de server reageert. Dit is geen pingtest, packet-lossmeting, bandbreedtetest of garantie voor een stabiele cloudstream.");
+    }
+
+    private void refreshControllerStatusIfVisible() {
+        runOnUiThread(() -> {
+            if (!isFinishing() && !isDestroyed() && selectedDestination == 6
+                    && controllerStatusFeedback != null) updateControllerStatus();
+        });
+    }
+
+    private void updateControllerStatus() {
+        int connectedGamepads = 0;
+        int connectedDpads = 0;
+        for (int deviceId : InputDevice.getDeviceIds()) {
+            InputDevice input = InputDevice.getDevice(deviceId);
+            if (input == null || input.isVirtual()) continue;
+            if (input.supportsSource(InputDevice.SOURCE_GAMEPAD)
+                    || input.supportsSource(InputDevice.SOURCE_JOYSTICK)) connectedGamepads++;
+            else if (input.supportsSource(InputDevice.SOURCE_DPAD)) connectedDpads++;
+        }
+        boolean gamepadFeature = getPackageManager().hasSystemFeature(PackageManager.FEATURE_GAMEPAD);
+        ControllerProfile controller = ControllerProfile.create(
+            connectedGamepads, connectedDpads, gamepadFeature);
+        controllerStatusFeedback.setText("BEDIENING • " + controller.getStatus() + "\\n"
+            + controller.getSummary()
+            + "\\nAangesloten apparaten worden automatisch bijgewerkt. Dit bevestigt niet dat een externe cloudgame de invoer ontvangt.");
     }
 
     private void runXboxEndpointProbe() {
