@@ -26,6 +26,9 @@ import android.text.TextWatcher;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
 import nl.kadris.cloud.catalog.Game;
 import nl.kadris.cloud.catalog.GameCatalog;
 import nl.kadris.cloud.catalog.CatalogSnapshot;
@@ -260,7 +263,8 @@ public final class MainActivity extends Activity {
                 ? "Geen goedgekeurde gegevensbron"
                 : "Catalogus nog niet gevuld";
             infoCardIn(results, "CATALOGUSSTATUS", title,
-                "Status: " + snapshot.getState().name() + ". " + snapshot.getSourceName()
+                "Status: " + catalogStateLabel(snapshot.getState()) + ". Bron: " + snapshot.getSourceName()
+                + ". Laatst bijgewerkt: " + formatCatalogTimestamp(snapshot.getFetchedAtEpochMillis())
                 + ". De zoekfunctie is aangesloten op het catalogusmodel, maar er is nog geen toegestane gamefeed geconfigureerd. Daarom tonen we geen verzonnen games.");
             return;
         }
@@ -285,6 +289,22 @@ public final class MainActivity extends Activity {
         parent.addView(card, p);
     }
 
+    private String catalogStateLabel(CatalogSnapshot.State state) {
+        switch (state) {
+            case READY: return "Actueel";
+            case EMPTY: return "Bron gaf geen games terug";
+            case STALE: return "Verouderde cache";
+            case SOURCE_UNAVAILABLE: return "Bron niet beschikbaar";
+            default: return "Onbekend";
+        }
+    }
+
+    private String formatCatalogTimestamp(long timestamp) {
+        if (timestamp <= 0L) return "Nog nooit";
+        return new SimpleDateFormat("dd-MM-yyyy HH:mm", Locale.getDefault())
+            .format(new Date(timestamp));
+    }
+
     private void renderLibrary() {
         pageHeading("Bibliotheek", "Je games uit de automatisch bijgewerkte catalogus.");
         if (catalogSnapshot == null || catalogSnapshot.getGames().isEmpty()) {
@@ -294,7 +314,8 @@ public final class MainActivity extends Activity {
         }
         java.util.List<Game> games = catalogSnapshot.getGames();
         infoCard("CATALOGUS", games.size() + " game(s)", "Bron: " + catalogSnapshot.getSourceName()
-            + ". Status: " + catalogSnapshot.getState().name() + ".");
+            + ". Status: " + catalogStateLabel(catalogSnapshot.getState())
+            + ". Laatst bijgewerkt: " + formatCatalogTimestamp(catalogSnapshot.getFetchedAtEpochMillis()) + ".");
         for (Game game : games) addGameCard(content, game, () -> renderPage());
     }
 
