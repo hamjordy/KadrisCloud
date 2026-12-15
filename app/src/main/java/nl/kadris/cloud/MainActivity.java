@@ -252,7 +252,12 @@ public final class MainActivity extends Activity {
         tiles.addView(tile("SESSIES", "Jouw Kadris-speelgeschiedenis", 4), weighted());
 
         content.addView(text("SYSTEEMSTATUS", 12, MUTED, true), top(22));
-        content.addView(text("Microsoft-account: niet gekoppeld", 14, WHITE, false), top(8));
+        SecureTokenStore accountStore = new SecureTokenStore(this);
+        String microsoftStatus = accountStore.hasTokens() ? "Microsoft-account: gekoppeld"
+            : "Microsoft-account: niet gekoppeld";
+        String xboxStatus = accountStore.hasXboxIdentity() ? "Xbox-identiteit: bevestigd"
+            : "Xbox-identiteit: onbekend";
+        content.addView(text(microsoftStatus + " • " + xboxStatus, 14, WHITE, false), top(8));
         CatalogSnapshot snapshot = catalogSnapshot;
         String catalogStatus = snapshot == null ? "Onbekend"
             : catalogStateLabel(snapshot.getState());
