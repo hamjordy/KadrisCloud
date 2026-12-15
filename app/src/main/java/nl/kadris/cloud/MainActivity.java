@@ -2,6 +2,7 @@ package nl.kadris.cloud;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -253,8 +254,63 @@ public final class MainActivity extends Activity {
     }
 
     private void renderSessions() {
-        pageHeading("Speelsessies", "Bekijk je gebruik binnen Kadris Cloud.");
-        infoCard("SESSIEHISTORIE", "Nog geen sessies", "Kadris kan later eigen sessieduur bijhouden. Dit is geen officiële Xbox-speeltijd.");
+        pageHeading("Speelsessies", "Registreer je eigen speelmomenten in Kadris Cloud.");
+        SharedPreferences prefs = getSharedPreferences("kadris_sessions", MODE_PRIVATE);
+        long startedAt = prefs.getLong("active_started_at", 0L);
+        long totalMillis = prefs.getLong("total_duration_ms", 0L);
+        int sessionCount = prefs.getInt("session_count", 0);
+        long lastDuration = prefs.getLong("last_duration_ms", 0L);
+
+        boolean active = startedAt > 0L;
+        String status = active
+            ? "Sessie loopt • gestart " + formatDuration(Math.max(0L, System.currentTimeMillis() - startedAt))
+            : "Geen actieve sessie";
+        infoCard("HUIDIGE SESSIE", status,
+            "Deze registratie wordt lokaal op dit apparaat bijgehouden. Het is geen officiële Xbox-speeltijd.");
+
+        LinearLayout controls = new LinearLayout(this);
+        controls.setOrientation(LinearLayout.HORIZONTAL);
+        Button start = actionButton("START SESSIE");
+        start.setEnabled(!active);
+        start.setAlpha(active ? 0.45f : 1f);
+        start.setOnClickListener(v -> {
+            prefs.edit().putLong("active_started_at", System.currentTimeMillis()).apply();
+            renderPage();
+        });
+        Button stop = actionButton("STOP SESSIE");
+        stop.setEnabled(active);
+        stop.setAlpha(active ? 1f : 0.45f);
+        stop.setOnClickListener(v -> {
+            long begin = prefs.getLong("active_started_at", 0L);
+            if (begin > 0L) {
+                long duration = Math.max(0L, System.currentTimeMillis() - begin);
+                prefs.edit()
+                    .putLong("active_started_at", 0L)
+                    .putLong("last_duration_ms", duration)
+                    .putLong("total_duration_ms", prefs.getLong("total_duration_ms", 0L) + duration)
+                    .putInt("session_count", prefs.getInt("session_count", 0) + 1)
+                    .apply();
+            }
+            renderPage();
+        });
+        controls.addView(start, new LinearLayout.LayoutParams(0, dp(54), 1f));
+        LinearLayout.LayoutParams stopParams = new LinearLayout.LayoutParams(0, dp(54), 1f);
+        stopParams.leftMargin = dp(10);
+        controls.addView(stop, stopParams);
+        content.addView(controls, top(14));
+
+        infoCard("TOTAAL", formatDuration(totalMillis),
+            sessionCount + " afgeronde sessie(s) geregistreerd op dit apparaat.");
+        infoCard("LAATSTE SESSIE", sessionCount == 0 ? "Nog geen afgeronde sessie" : formatDuration(lastDuration),
+            "Alleen sessies die je zelf start en stopt worden geregistreerd.");
+    }
+
+    private String formatDuration(long millis) {
+        long minutes = millis / 60000L;
+        long hours = minutes / 60L;
+        long remainingMinutes = minutes % 60L;
+        if (hours > 0L) return hours + " uur " + remainingMinutes + " min";
+        return minutes + " min";
     }
 
     private void renderAccount() {
