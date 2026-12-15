@@ -37,6 +37,7 @@ import android.widget.Toast;
 import nl.kadris.cloud.catalog.CatalogSnapshotStore;
 import nl.kadris.cloud.catalog.CatalogSyncManager;
 import nl.kadris.cloud.catalog.SharedPreferencesCatalogSnapshotStore;
+import nl.kadris.cloud.catalog.ExperimentalXboxCloudCatalogProvider;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -62,7 +63,7 @@ public final class MainActivity extends Activity {
     private TextView availabilityFilterButton;
     private TextView platformFilterButton;
     private static final String[] AVAILABILITY_FILTERS = {"Alle statussen", "Beschikbaar", "Niet beschikbaar", "Onbekend"};
-    private static final String[] PLATFORM_FILTERS = {"Alle platforms", "Android TV", "Android Phone"};
+    private static final String[] PLATFORM_FILTERS = {"Alle platforms", "Xbox Cloud Gaming"};
     private final ExecutorService catalogExecutor = Executors.newSingleThreadExecutor();
 
     @Override protected void onCreate(Bundle state) {
@@ -75,7 +76,9 @@ public final class MainActivity extends Activity {
         if (state != null) selectedDestination = state.getInt("destination", 0);
         CatalogSnapshotStore store = new SharedPreferencesCatalogSnapshotStore(
             getSharedPreferences("kadris_catalog", MODE_PRIVATE));
-        catalogSyncManager = new CatalogSyncManager(null, store, 6L * 60L * 60L * 1000L);
+        catalogSyncManager = new CatalogSyncManager(
+            new ExperimentalXboxCloudCatalogProvider("NL", "nl-NL"),
+            store, 6L * 60L * 60L * 1000L);
         catalogSnapshot = catalogSyncManager.current(System.currentTimeMillis());
         buildApplication();
         refreshCatalogInBackground();
@@ -305,7 +308,7 @@ public final class MainActivity extends Activity {
             infoCardIn(results, "CATALOGUSSTATUS", title,
                 "Status: " + catalogStateLabel(snapshot.getState()) + ". Bron: " + snapshot.getSourceName()
                 + ". Laatst bijgewerkt: " + formatCatalogTimestamp(snapshot.getFetchedAtEpochMillis())
-                + ". De zoekfunctie is aangesloten op het catalogusmodel, maar er is nog geen toegestane gamefeed geconfigureerd. Daarom tonen we geen verzonnen games.");
+                + ". De experimentele Xbox-feed is niet bereikbaar of leverde geen bruikbare gegevens. De laatst opgeslagen catalogus blijft beschikbaar als die bestaat." );
             return;
         }
         if (matches.isEmpty()) {
@@ -362,7 +365,7 @@ public final class MainActivity extends Activity {
         pageHeading("Bibliotheek", "Je games uit de automatisch bijgewerkte catalogus.");
         if (catalogSnapshot == null || catalogSnapshot.getGames().isEmpty()) {
             infoCard("MIJN GAMES", "Nog geen catalogus geladen",
-                "De automatische catalogusbron is nog niet aangesloten. Je hoeft op de tv geen bestanden te importeren. Er worden geen voorbeeldgames verzonnen.");
+                "De experimentele Xbox-cloudcatalogus wordt automatisch opgehaald. Je hoeft op de tv geen bestanden te importeren.");
             return;
         }
         java.util.List<Game> games = catalogSnapshot.getGames();
@@ -382,7 +385,7 @@ public final class MainActivity extends Activity {
         }
         if (catalogSnapshot == null || catalogSnapshot.getGames().isEmpty()) {
             infoCard("OPGESLAGEN", favorites.size() + " game-ID(s)",
-                "Je favorieten zijn lokaal bewaard. Importeer de bijbehorende catalogus opnieuw om titels te tonen.");
+                "Je favorieten zijn lokaal bewaard. Zodra de automatische catalogus beschikbaar is, worden de titels weer gekoppeld.");
             return;
         }
         java.util.List<Game> savedGames = new java.util.ArrayList<>();
