@@ -53,6 +53,8 @@ import nl.kadris.cloud.network.NetworkProbeResult;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import android.view.InputDevice;
+import android.view.KeyEvent;
+import nl.kadris.cloud.device.InputEventSummary;
 import android.app.UiModeManager;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
@@ -92,6 +94,7 @@ public final class MainActivity extends Activity {
     private final ExecutorService authExecutor = Executors.newSingleThreadExecutor();
     private final ExecutorService diagnosticsExecutor = Executors.newSingleThreadExecutor();
     private TextView networkProbeFeedback;
+    private TextView inputEventFeedback;
     private boolean networkProbeInProgress;
     private volatile boolean deviceCodePolling;
     private volatile boolean tokenRefreshAttempted;
@@ -112,6 +115,20 @@ public final class MainActivity extends Activity {
         catalogSnapshot = catalogSyncManager.current(System.currentTimeMillis());
         buildApplication();
         refreshCatalogInBackground();
+    }
+
+    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        boolean handled = super.dispatchKeyEvent(event);
+        if (event.getAction() == KeyEvent.ACTION_DOWN && selectedDestination == 6
+                && inputEventFeedback != null) {
+            InputDevice device = InputDevice.getDevice(event.getDeviceId());
+            String deviceName = device == null ? null : device.getName();
+            boolean gamepad = device != null && (device.supportsSource(InputDevice.SOURCE_GAMEPAD)
+                || device.supportsSource(InputDevice.SOURCE_JOYSTICK));
+            inputEventFeedback.setText(InputEventSummary.describe(
+                KeyEvent.keyCodeToString(event.getKeyCode()), deviceName, gamepad));
+        }
+        return handled;
     }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -865,6 +882,10 @@ public final class MainActivity extends Activity {
             connectedGamepads, connectedDpads, gamepadFeature);
         infoCard("BEDIENING", controller.getStatus(), controller.getSummary()
             + ". Een herkende controller garandeert niet dat elke cloudgame dezelfde knoppen ondersteunt.");
+        inputEventFeedback = text("Druk op een knop om de ontvangen invoer en het apparaat te controleren.", 13, MUTED, false);
+        content.addView(inputEventFeedback, top(8));
+        infoCard("INVOERTEST", "Live knopdiagnostiek",
+            "Druk op een toets van de afstandsbediening of controller terwijl dit scherm open is. De laatst ontvangen knop wordt hier getoond.");
 
         String[] network = readNetworkStatus();
         infoCard("NETWERKDIAGNOSTIEK", network[0], network[1]);
