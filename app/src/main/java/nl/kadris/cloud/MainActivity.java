@@ -23,6 +23,8 @@ import android.widget.TextView;
 import android.text.Editable;
 import android.text.TextWatcher;
 import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
 import nl.kadris.cloud.catalog.Game;
 import nl.kadris.cloud.catalog.GameCatalog;
 import android.widget.Toast;
@@ -227,7 +229,21 @@ public final class MainActivity extends Activity {
             return;
         }
         for (Game game : matches) {
-            infoCardIn(results, game.getGenre(), game.getTitle(), game.getAvailability().name());
+            LinearLayout card = panel();
+            card.setPadding(dp(18), dp(15), dp(18), dp(15));
+            card.addView(text(game.getGenre(), 11, PURPLE, true));
+            card.addView(text(game.getTitle(), 19, WHITE, true), top(6));
+            card.addView(text("Beschikbaarheid: " + game.getAvailability().name(), 13, MUTED, false), top(5));
+            Button favorite = actionButton(isFavorite(game.getId())
+                ? "VERWIJDER FAVORIET" : "VOEG TOE AAN FAVORIETEN");
+            favorite.setOnClickListener(v -> {
+                toggleFavorite(game.getId());
+                renderCatalogResults(query, results);
+            });
+            card.addView(favorite, top(10));
+            LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(-1, -2);
+            cardParams.topMargin = dp(8);
+            results.addView(card, cardParams);
         }
     }
 
@@ -250,7 +266,34 @@ public final class MainActivity extends Activity {
 
     private void renderFavorites() {
         pageHeading("Favorieten", "Bewaar games die je later wilt spelen.");
-        infoCard("FAVORIETEN", "Nog niets opgeslagen", "Vanuit de gamecatalogus kun je straks games aan je favorieten toevoegen.");
+        Set<String> favorites = getFavoriteIds();
+        if (favorites.isEmpty()) {
+            infoCard("FAVORIETEN", "Nog niets opgeslagen",
+                "Je favorieten worden lokaal bewaard. Voeg straks een game toe vanuit Ontdekken zodra de catalogusbron is aangesloten.");
+            return;
+        }
+        infoCard("OPGESLAGEN", favorites.size() + " game(s)",
+            "Favorieten blijven op dit apparaat bewaard, ook nadat je Kadris Cloud afsluit.");
+        for (String id : favorites) {
+            infoCard("FAVORIET-ID", id, "De catalogusgegevens voor deze game worden nog geladen.");
+        }
+    }
+
+    private Set<String> getFavoriteIds() {
+        Set<String> stored = getSharedPreferences("kadris_library", MODE_PRIVATE)
+            .getStringSet("favorite_ids", Collections.emptySet());
+        return new HashSet<>(stored);
+    }
+
+    private boolean isFavorite(String gameId) {
+        return getFavoriteIds().contains(gameId);
+    }
+
+    private void toggleFavorite(String gameId) {
+        Set<String> favorites = getFavoriteIds();
+        if (!favorites.add(gameId)) favorites.remove(gameId);
+        getSharedPreferences("kadris_library", MODE_PRIVATE).edit()
+            .putStringSet("favorite_ids", favorites).apply();
     }
 
     private void renderSessions() {
