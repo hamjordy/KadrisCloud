@@ -74,6 +74,9 @@ public final class ExperimentalXboxCloudCatalogProvider implements CatalogProvid
         for (int i = 0; i < entries.length(); i++) {
             JSONObject item = entries.optJSONObject(i);
             if (item == null) continue;
+            // SIGL responses may begin with a descriptor object (for example
+            // type=Sigl); it is metadata, not a product entry.
+            if ("Sigl".equalsIgnoreCase(item.optString("type", "").trim())) continue;
             String id = item.optString("id", "").trim();
             if (!id.isEmpty() && !productIds.contains(id)) productIds.add(id);
         }
