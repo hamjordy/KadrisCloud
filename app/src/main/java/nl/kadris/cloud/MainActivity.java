@@ -219,7 +219,15 @@ public final class MainActivity extends Activity {
 
         content.addView(text("SYSTEEMSTATUS", 12, MUTED, true), top(22));
         content.addView(text("Microsoft-account: niet gekoppeld", 14, WHITE, false), top(8));
-        content.addView(text("Abonnement: onbekend  •  Catalogus: nog niet aangesloten", 13, MUTED, false), top(5));
+        CatalogSnapshot snapshot = catalogSnapshot;
+        String catalogStatus = snapshot == null ? "Onbekend"
+            : catalogStateLabel(snapshot.getState());
+        int gameCount = snapshot == null ? 0 : snapshot.getGames().size();
+        content.addView(text("Abonnement: onbekend  •  Catalogus: " + catalogStatus,
+            13, MUTED, false), top(5));
+        content.addView(text("Catalogus: " + gameCount + " game(s) • Laatste controle: "
+            + (snapshot == null ? "Onbekend" : formatCatalogTimestamp(snapshot.getFetchedAtEpochMillis())),
+            12, MUTED, false), top(4));
     }
 
     private void renderDiscover() {
