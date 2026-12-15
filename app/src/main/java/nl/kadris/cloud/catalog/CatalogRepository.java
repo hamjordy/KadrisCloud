@@ -9,12 +9,14 @@ public final class CatalogRepository {
 
     public static CatalogSnapshot load(CatalogProvider provider, long fetchedAtEpochMillis) {
         if (provider == null) {
-            return new CatalogSnapshot(CatalogSnapshot.State.SOURCE_UNAVAILABLE,
-                "No approved provider configured", fetchedAtEpochMillis, Collections.emptyList());
+            return unavailable("No approved provider configured", fetchedAtEpochMillis);
         }
-        String sourceName = provider.getSourceName();
-        if (sourceName == null || sourceName.trim().isEmpty()) sourceName = "Unidentified provider";
+        String sourceName = "Unidentified provider";
         try {
+            String suppliedName = provider.getSourceName();
+            if (suppliedName != null && !suppliedName.trim().isEmpty()) {
+                sourceName = suppliedName.trim();
+            }
             List<Game> games = provider.loadGames();
             if (games == null || games.isEmpty()) {
                 return new CatalogSnapshot(CatalogSnapshot.State.EMPTY, sourceName,
@@ -23,8 +25,12 @@ public final class CatalogRepository {
             return new CatalogSnapshot(CatalogSnapshot.State.READY, sourceName,
                 fetchedAtEpochMillis, games);
         } catch (Exception exception) {
-            return new CatalogSnapshot(CatalogSnapshot.State.SOURCE_UNAVAILABLE, sourceName,
-                fetchedAtEpochMillis, Collections.emptyList());
+            return unavailable(sourceName, fetchedAtEpochMillis);
         }
+    }
+
+    private static CatalogSnapshot unavailable(String sourceName, long fetchedAtEpochMillis) {
+        return new CatalogSnapshot(CatalogSnapshot.State.SOURCE_UNAVAILABLE, sourceName,
+            fetchedAtEpochMillis, Collections.emptyList());
     }
 }
