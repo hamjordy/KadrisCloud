@@ -249,21 +249,7 @@ public final class MainActivity extends Activity {
             return;
         }
         for (Game game : matches) {
-            LinearLayout card = panel();
-            card.setPadding(dp(18), dp(15), dp(18), dp(15));
-            card.addView(text(game.getGenre(), 11, PURPLE, true));
-            card.addView(text(game.getTitle(), 19, WHITE, true), top(6));
-            card.addView(text("Beschikbaarheid: " + game.getAvailability().name(), 13, MUTED, false), top(5));
-            Button favorite = actionButton(isFavorite(game.getId())
-                ? "VERWIJDER FAVORIET" : "VOEG TOE AAN FAVORIETEN");
-            favorite.setOnClickListener(v -> {
-                toggleFavorite(game.getId());
-                renderCatalogResults(query, results);
-            });
-            card.addView(favorite, top(10));
-            LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(-1, -2);
-            cardParams.topMargin = dp(8);
-            results.addView(card, cardParams);
+            addGameCard(results, game, () -> renderCatalogResults(query, results));
         }
     }
 
@@ -317,9 +303,16 @@ public final class MainActivity extends Activity {
     }
 
     private void renderLibrary() {
-        pageHeading("Bibliotheek", "Je persoonlijke verzameling op één plek.");
-        infoCard("MIJN GAMES", "Nog geen games", "Games verschijnen hier zodra een toegestane cataloguskoppeling beschikbaar is.");
-        infoCard("BESCHIKBAARHEID", "Nog niet geverifieerd", "Onbekende beschikbaarheid wordt duidelijk als onbekend weergegeven.");
+        pageHeading("Bibliotheek", "Alle games uit de momenteel geïmporteerde catalogus.");
+        if (importedCatalog == null || importedCatalog.getState() != CatalogSnapshot.State.READY) {
+            infoCard("MIJN GAMES", "Nog geen catalogus geladen",
+                "Importeer eerst een CSV-bestand via Ontdekken. Er worden geen voorbeeldgames verzonnen.");
+            return;
+        }
+        java.util.List<Game> games = importedCatalog.getGames();
+        infoCard("CATALOGUS", games.size() + " game(s)", "Bron: " + importedCatalog.getSourceName()
+            + ". Beschikbaarheid wordt overgenomen uit het bestand en is niet automatisch door Microsoft geverifieerd.");
+        for (Game game : games) addGameCard(content, game, () -> renderPage());
     }
 
     private void renderFavorites() {
@@ -327,14 +320,47 @@ public final class MainActivity extends Activity {
         Set<String> favorites = getFavoriteIds();
         if (favorites.isEmpty()) {
             infoCard("FAVORIETEN", "Nog niets opgeslagen",
-                "Je favorieten worden lokaal bewaard. Voeg straks een game toe vanuit Ontdekken zodra de catalogusbron is aangesloten.");
+                "Voeg een game toe vanuit Ontdekken of Bibliotheek.");
             return;
         }
-        infoCard("OPGESLAGEN", favorites.size() + " game(s)",
-            "Favorieten blijven op dit apparaat bewaard, ook nadat je Kadris Cloud afsluit.");
-        for (String id : favorites) {
-            infoCard("FAVORIET-ID", id, "De catalogusgegevens voor deze game worden nog geladen.");
+        if (importedCatalog == null || importedCatalog.getState() != CatalogSnapshot.State.READY) {
+            infoCard("OPGESLAGEN", favorites.size() + " game-ID(s)",
+                "Je favorieten zijn lokaal bewaard. Importeer de bijbehorende catalogus opnieuw om titels te tonen.");
+            return;
         }
+        java.util.List<Game> savedGames = new java.util.ArrayList<>();
+        for (Game game : importedCatalog.getGames()) {
+            if (favorites.contains(game.getId())) savedGames.add(game);
+        }
+        infoCard("OPGESLAGEN", savedGames.size() + " game(s) in deze catalogus",
+            "Favorieten worden lokaal op dit apparaat bewaard.");
+        if (savedGames.isEmpty()) {
+            infoCard("CATALOGUS", "Geen overeenkomende titels",
+                "De opgeslagen favorieten-ID's staan niet in de huidige CSV-catalogus.");
+            return;
+        }
+        for (Game game : savedGames) addGameCard(content, game, () -> renderPage());
+    }
+
+    private void addGameCard(LinearLayout parent, Game game, Runnable refresh) {
+        LinearLayout card = panel();
+        card.setPadding(dp(18), dp(15), dp(18), dp(15));
+        card.addView(text(game.getGenre().isEmpty() ? "GENRE ONBEKEND" : game.getGenre(), 11, PURPLE, true));
+        card.addView(text(game.getTitle(), 19, WHITE, true), top(6));
+        card.addView(text("Beschikbaarheid: " + game.getAvailability().name(), 13, MUTED, false), top(5));
+        String platforms = game.getPlatforms().isEmpty() ? "Platform niet opgegeven"
+            : android.text.TextUtils.join(" • ", game.getPlatforms());
+        card.addView(text(platforms, 12, MUTED, false), top(5));
+        Button favorite = actionButton(isFavorite(game.getId())
+            ? "VERWIJDER FAVORIET" : "VOEG TOE AAN FAVORIETEN");
+        favorite.setOnClickListener(v -> {
+            toggleFavorite(game.getId());
+            refresh.run();
+        });
+        card.addView(favorite, top(10));
+        LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(-1, -2);
+        cardParams.topMargin = dp(8);
+        parent.addView(card, cardParams);
     }
 
     private Set<String> getFavoriteIds() {
