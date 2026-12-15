@@ -33,7 +33,7 @@ Kadris already has an experimental NL SIGL + hydration provider and cache/snapsh
 
 Microsoft documents OAuth 2.0 Device Authorization Grant for input-constrained devices such as smart TVs. The user completes sign-in in a browser on a phone/computer, then the TV polls for tokens. This is a supported general Microsoft identity flow for public clients.
 
-But a Microsoft identity token is not automatically an Xbox streaming credential. XStreaming's documented Xbox flow is materially different:
+But a Microsoft identity token is not automatically an Xbox streaming credential. A second independent protocol reference (Stratix) documents the consumer device-code endpoint with an Xbox Live sign-in scope, followed by additional Xbox-specific token exchange. This supports that the device-code approach may be the first step, but does not make the remaining protocol a supported Microsoft API. XStreaming's documented Xbox flow is materially different:
 
 1. Generate a P-256 proof-of-possession key pair.
 2. Authenticate an Xbox device using the Xbox device-auth endpoint and a signed request.
@@ -81,7 +81,7 @@ XStreaming's cloud stream guide describes a complete state machine:
 
 The stream is therefore not a normal HTTP video URL and cannot be embedded in a WebView as a simple page. Kadris needs a native WebRTC engine, video/audio rendering, controller input protocol, lifecycle/reconnect handling and performance diagnostics. This is a substantial separate subsystem.
 
-An independent Android TV Java project describes a native WebRTC path, SurfaceView hardware decode, gamepad data channels and Leanback UI. It is useful evidence of feasibility, not evidence that Microsoft guarantees the protocol or that every Android TV device works.
+An independent Android TV Java project describes a native WebRTC path, SurfaceView hardware decode, gamepad data channels and Leanback UI. Its repository declares an MIT license, so it may be a candidate for careful code-level evaluation (including attribution and dependency/security review), unlike XStreaming's AGPL-3.0 code. It is useful evidence of feasibility, not evidence that Microsoft guarantees the protocol or that every Android TV device works.
 
 Do not copy source code from XStreaming into Kadris without complying with its AGPL-3.0 obligations. Treat its docs as protocol research. Independently implement only after licensing/policy review and protocol tests.
 
@@ -141,6 +141,7 @@ Consequently, a supported route would require Microsoft partner approval or a do
 - Microsoft Learn: publisherQuery partner-only restriction: https://learn.microsoft.com/en-us/xbox/gdk/docs/store/commerce/service-to-service/microsoft-store-apis/xstore-v9-query-for-products
 - Microsoft Learn: querying user entitlements: https://learn.microsoft.com/en-us/gaming/gdk/docs/store/commerce/service-to-service/xstore-query-user-entitlements
 - XStreaming open-source protocol documentation (AGPL-3.0 project): https://github.com/Geocld/XStreaming
+- Stratix reverse-engineered xCloud protocol reference (explicitly labels APIs proprietary/undocumented): https://github.com/nafields/stratix/blob/main/Docs/XCLOUD_PROTOCOL.md
 - XBLink Google Play listing: https://play.google.com/store/apps/details?id=com.xblink.app
 - Independent Android TV native streaming research: https://github.com/Pgeniebox/xbox-cloud-Solution-Android-tv
 
