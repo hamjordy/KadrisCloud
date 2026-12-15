@@ -24,6 +24,11 @@ public class ControllerInputMapperTest {
         assertEquals("Select / opties", ControllerInputMapper.describe(109));
     }
 
+    @Test public void mapsExtendedGamepadButtons() {
+        assertEquals("Gamepad 1", ControllerInputMapper.describe(188));
+        assertEquals("Gamepad 16", ControllerInputMapper.describe(203));
+    }
+
     @Test public void unknownKeysRemainExplicitlyUnmapped() {
         assertFalse(ControllerInputMapper.isRecognized(999));
         assertTrue(ControllerInputMapper.describe(999).contains("Niet toegewezen"));
