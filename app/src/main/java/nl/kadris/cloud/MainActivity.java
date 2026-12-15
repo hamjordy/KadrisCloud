@@ -46,6 +46,7 @@ import nl.kadris.cloud.account.OAuthCallbackValidator;
 import nl.kadris.cloud.account.MicrosoftDeviceCodeClient;
 import nl.kadris.cloud.account.SecureTokenStore;
 import nl.kadris.cloud.account.OAuthTokenMetadata;
+import nl.kadris.cloud.account.XboxIdentityClient;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -532,8 +533,16 @@ public final class MainActivity extends Activity {
         infoCard("MICROSOFT-IDENTITEIT", connected
                 ? tokenExpired ? "Opgeslagen token verlopen" : "Microsoft-token opgeslagen"
                 : "Nog niet gekoppeld",
-            connected ? "Token versleuteld op dit apparaat. Dit bevestigt geen Xbox Sisu/XSTS-streamtoken of Game Pass-recht."
+            connected ? "Microsoft-identiteit lokaal versleuteld opgeslagen."
                 : "De tv toont een tijdelijke code. Rond de aanmelding af op je telefoon via Microsoft.");
+        boolean xboxIdentityConnected = store.hasXboxIdentity();
+        String gamertag = store.readXboxGamertag();
+        infoCard("XBOX-IDENTITEIT", xboxIdentityConnected
+                ? (gamertag.isEmpty() ? "Xbox User + XSTS-token verkregen" : "Gamertag: " + gamertag)
+                : connected ? "Xbox-uitwisseling nog niet bevestigd" : "Niet gekoppeld",
+            xboxIdentityConnected
+                ? "Xbox-identiteit is via Xbox-services bevestigd. Dit XSTS-token is nog geen xCloud-streamtoken en bevestigt geen Game Pass-recht."
+                : "De extra Xbox User Token- en XSTS-uitwisseling moet nog slagen.");
         if (!connected) {
             Button signIn = actionButton("AANMELDEN VIA TELEFOON");
             signIn.setOnClickListener(v -> beginMicrosoftSignIn());
@@ -552,7 +561,8 @@ public final class MainActivity extends Activity {
             : connected ? metadataStatus
             : "Klaar om Microsoft Device Code-aanmelding te starten.", 13, MUTED, false);
         content.addView(accountFeedback, top(10));
-        if (connected && tokenMetadata != null
+        if (connected && !BuildConfig.MICROSOFT_CLIENT_ID.isEmpty()
+                && tokenMetadata != null
                 && tokenMetadata.expiresSoon(System.currentTimeMillis(), TimeUnit.MINUTES.toMillis(5))
                 && !tokenRefreshAttempted) {
             refreshMicrosoftTokenInBackground(store, tokenMetadata);
@@ -621,15 +631,33 @@ public final class MainActivity extends Activity {
                     if (!deviceCodePolling) return;
                     MicrosoftDeviceCodeClient.TokenResult result = client.pollToken(code);
                     if (result.isSuccessful()) {
-                        new SecureTokenStore(getApplicationContext()).save(
-                            result.getAccessToken(), result.getRefreshToken(),
+                        SecureTokenStore tokenStore = new SecureTokenStore(getApplicationContext());
+                        tokenStore.save(result.getAccessToken(), result.getRefreshToken(),
                             result.getTokenType(), result.getScope(),
                             System.currentTimeMillis(), result.getExpiresInSeconds());
+                        tokenStore.clearXboxIdentity();
+                        boolean xboxIdentityReady = false;
+                        String xboxIdentityMessage = "Microsoft-login gelukt; Xbox-identiteit kon nog niet worden bevestigd.";
+                        try {
+                            XboxIdentityClient.IdentityResult xbox =
+                                new XboxIdentityClient().authenticate(result.getAccessToken());
+                            tokenStore.saveXboxIdentity(xbox.getUserToken(), xbox.getXstsToken(),
+                                xbox.getUserHash(), xbox.getGamertag(), xbox.getXuid());
+                            xboxIdentityReady = true;
+                            xboxIdentityMessage = "Xbox-identiteit bevestigd. Cloudstreamingrechten zijn nog niet gecontroleerd.";
+                        } catch (Exception xboxError) {
+                            // Keep Microsoft identity, but never mislabel the Xbox account as linked.
+                        }
+                        final boolean xboxReadyForUi = xboxIdentityReady;
+                        final String xboxMessageForUi = xboxIdentityMessage;
                         deviceCodePolling = false;
                         runOnUiThread(() -> {
                             if (isFinishing() || isDestroyed()) return;
                             renderPage();
-                            Toast.makeText(this, "Microsoft-aanmelding gelukt. Xbox-rechten nog niet gecontroleerd.",
+                            if (accountFeedback != null) accountFeedback.setText(xboxMessageForUi);
+                            Toast.makeText(this, xboxReadyForUi
+                                ? "Microsoft en Xbox-identiteit gekoppeld."
+                                : "Microsoft-login gelukt; Xbox-koppeling nog niet bevestigd.",
                                 Toast.LENGTH_LONG).show();
                         });
                         return;
