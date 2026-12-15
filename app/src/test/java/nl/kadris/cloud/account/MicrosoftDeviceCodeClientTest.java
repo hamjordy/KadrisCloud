@@ -64,9 +64,9 @@ public class MicrosoftDeviceCodeClientTest {
     @Test public void parsesRefreshedTokenAndRotatedRefreshToken() throws Exception {
         MicrosoftDeviceCodeClient.TokenResult refreshed =
             MicrosoftDeviceCodeClient.TokenResult.fromJson(new JSONObject(
-                "{\\"access_token\\":\\"new-access\\",\\"refresh_token\\":\\"new-refresh\\","
-                + "\\"token_type\\":\\"Bearer\\",\\"expires_in\\":3600,"
-                + "\\"scope\\":\\"openid xboxlive.signin\\"}"));
+                "{\"access_token\":\"new-access\",\"refresh_token\":\"new-refresh\","
+                + "\"token_type\":\"Bearer\",\"expires_in\":3600,"
+                + "\"scope\":\"openid xboxlive.signin\"}"));
         assertTrue(refreshed.isSuccessful());
         assertEquals("new-access", refreshed.getAccessToken());
         assertEquals("new-refresh", refreshed.getRefreshToken());
@@ -77,7 +77,7 @@ public class MicrosoftDeviceCodeClientTest {
     @Test public void rejectsTokenResponseWithoutAccessToken() throws Exception {
         MicrosoftDeviceCodeClient.TokenResult invalid =
             MicrosoftDeviceCodeClient.TokenResult.fromJson(new JSONObject(
-                "{\\"refresh_token\\":\\"refresh-only\\"}"));
+                "{\"refresh_token\":\"refresh-only\"}"));
         assertFalse(invalid.isSuccessful());
         assertEquals("invalid_token_response", invalid.getError());
     }
