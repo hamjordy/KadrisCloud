@@ -54,6 +54,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import android.view.InputDevice;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import nl.kadris.cloud.device.InputEventSummary;
 import android.app.UiModeManager;
 import android.content.pm.PackageManager;
@@ -95,6 +96,7 @@ public final class MainActivity extends Activity {
     private final ExecutorService diagnosticsExecutor = Executors.newSingleThreadExecutor();
     private TextView networkProbeFeedback;
     private TextView inputEventFeedback;
+    private TextView analogInputFeedback;
     private boolean networkProbeInProgress;
     private volatile boolean deviceCodePolling;
     private volatile boolean tokenRefreshAttempted;
@@ -129,6 +131,28 @@ public final class MainActivity extends Activity {
                 KeyEvent.keyCodeToString(event.getKeyCode()), deviceName, gamepad));
         }
         return handled;
+    }
+
+    @Override public boolean onGenericMotionEvent(MotionEvent event) {
+        if (selectedDestination == 6 && analogInputFeedback != null
+                && event.getAction() == MotionEvent.ACTION_MOVE) {
+            InputDevice device = event.getDevice();
+            if (device != null && (event.isFromSource(InputDevice.SOURCE_JOYSTICK)
+                    || event.isFromSource(InputDevice.SOURCE_GAMEPAD))) {
+                analogInputFeedback.setText(nl.kadris.cloud.device.AnalogInputSummary.describe(
+                    device.getName(),
+                    event.getAxisValue(MotionEvent.AXIS_X),
+                    event.getAxisValue(MotionEvent.AXIS_Y),
+                    event.getAxisValue(MotionEvent.AXIS_Z),
+                    event.getAxisValue(MotionEvent.AXIS_RZ),
+                    Math.max(event.getAxisValue(MotionEvent.AXIS_LTRIGGER),
+                        event.getAxisValue(MotionEvent.AXIS_BRAKE)),
+                    Math.max(event.getAxisValue(MotionEvent.AXIS_RTRIGGER),
+                        event.getAxisValue(MotionEvent.AXIS_GAS))));
+                return true;
+            }
+        }
+        return super.onGenericMotionEvent(event);
     }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -886,6 +910,11 @@ public final class MainActivity extends Activity {
         content.addView(inputEventFeedback, top(8));
         infoCard("INVOERTEST", "Live knopdiagnostiek",
             "Druk op een toets van de afstandsbediening of controller terwijl dit scherm open is. De laatst ontvangen knop wordt hier getoond.");
+        analogInputFeedback = text("Beweeg een analoge stick of druk op een trigger om live waarden te zien.",
+            13, MUTED, false);
+        content.addView(analogInputFeedback, top(8));
+        infoCard("ANALOGE INVOER", "Stick- en triggerdiagnostiek",
+            "Toont de X/Y-beweging van sticks en de waarden van triggers wanneer een aangesloten controller analoge invoer doorgeeft.");
 
         String[] network = readNetworkStatus();
         infoCard("NETWERKDIAGNOSTIEK", network[0], network[1]);
