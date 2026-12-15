@@ -43,6 +43,9 @@ import nl.kadris.cloud.account.OAuthState;
 import nl.kadris.cloud.account.MicrosoftOAuthConfig;
 import nl.kadris.cloud.account.MicrosoftAuthorizationRequest;
 import nl.kadris.cloud.account.OAuthCallbackValidator;
+import nl.kadris.cloud.account.MicrosoftDeviceCodeClient;
+import nl.kadris.cloud.account.SecureTokenStore;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -73,6 +76,8 @@ public final class MainActivity extends Activity {
     private static String pendingOAuthState;
     private static String pendingPkceVerifier;
     private TextView accountFeedback;
+    private final ExecutorService authExecutor = Executors.newSingleThreadExecutor();
+    private volatile boolean deviceCodePolling;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -100,6 +105,8 @@ public final class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         catalogExecutor.shutdownNow();
+        deviceCodePolling = false;
+        authExecutor.shutdownNow();
         super.onDestroy();
     }
 
@@ -516,15 +523,24 @@ public final class MainActivity extends Activity {
 
     private void renderAccount() {
         pageHeading("Account", "Koppel je Microsoft-account via de officiële Microsoft-aanmeldpagina.");
-        infoCard("MICROSOFT", "Nog niet gekoppeld",
-            "Kadris Cloud vraagt nooit om je Microsoft-wachtwoord. Aanmelden verloopt via de browser van Microsoft.");
-        Button signIn = actionButton("AANMELDEN BIJ MICROSOFT");
-        signIn.setOnClickListener(v -> beginMicrosoftSignIn());
-        content.addView(signIn, top(14));
+        SecureTokenStore store = new SecureTokenStore(this);
+        boolean connected = store.hasTokens();
+        infoCard("MICROSOFT", connected ? "Microsoft-token opgeslagen" : "Nog niet gekoppeld",
+            connected ? "Je token is versleuteld opgeslagen op dit apparaat. Xbox Cloud-rechten zijn hiermee nog niet bevestigd."
+                : "De tv toont een tijdelijke code. Rond de aanmelding af op je telefoon via Microsoft.");
+        if (!connected) {
+            Button signIn = actionButton("AANMELDEN VIA TELEFOON");
+            signIn.setOnClickListener(v -> beginMicrosoftSignIn());
+            content.addView(signIn, top(14));
+        } else {
+            Button signOut = actionButton("AFMELDEN OP DIT APPARAAT");
+            signOut.setOnClickListener(v -> { store.clear(); renderPage(); });
+            content.addView(signOut, top(14));
+        }
         accountFeedback = text(BuildConfig.MICROSOFT_CLIENT_ID.isEmpty()
-            ? "Aanmelden wacht op de eigen Microsoft-appregistratie van Kadris Cloud."
-            : "Microsoft-aanmelding kan worden gestart. Xbox Cloud-toegang is hiermee nog niet bevestigd.",
-            13, MUTED, false);
+            ? "Nog nodig: de eigen Microsoft Client ID van Kadris Cloud."
+            : connected ? "Microsoft-token lokaal beveiligd opgeslagen."
+            : "Klaar om Microsoft Device Code-aanmelding te starten.", 13, MUTED, false);
         content.addView(accountFeedback, top(10));
         infoCard("ABONNEMENT", "Status onbekend",
             "Een Microsoft-login bewijst niet automatisch dat je Game Pass- of cloudrechten hebt. Die blijven onbekend totdat een toegestane bron ze bevestigt.");
@@ -533,28 +549,87 @@ public final class MainActivity extends Activity {
     private void beginMicrosoftSignIn() {
         String clientId = BuildConfig.MICROSOFT_CLIENT_ID;
         if (clientId == null || clientId.trim().isEmpty()) {
-            Toast.makeText(this, "Microsoft-appregistratie ontbreekt nog. Eerst de eigen Kadris Cloud-client registreren.", Toast.LENGTH_LONG).show();
             if (accountFeedback != null) accountFeedback.setText(
-                "Nog niet gestart: registreer Kadris Cloud als mobiele/public client bij Microsoft en stel de redirect URI kadriscloud://oauth/callback in.");
+                "Aanmelden niet gestart: registreer eerst Kadris Cloud als Microsoft public client en stel de Client ID in.");
+            Toast.makeText(this, "Eigen Microsoft Client ID ontbreekt nog.", Toast.LENGTH_LONG).show();
             return;
         }
-        try {
-            String state = OAuthState.newValue();
-            String verifier = Pkce.newVerifier();
-            String challenge = Pkce.challengeFor(verifier);
-            MicrosoftOAuthConfig config = new MicrosoftOAuthConfig(clientId,
-                "kadriscloud://oauth/callback",
-                "https://login.microsoftonline.com/consumers/oauth2/v2.0/",
-                "openid profile offline_access");
-            String authorizationUrl = MicrosoftAuthorizationRequest.buildUrl(config, state, challenge);
-            pendingOAuthState = state;
-            pendingPkceVerifier = verifier;
-            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(authorizationUrl)));
-            if (accountFeedback != null) accountFeedback.setText(
-                "Microsoft-aanmeldpagina geopend. Na terugkeer wordt de beveiligde callback gecontroleerd.");
-        } catch (Exception exception) {
-            Toast.makeText(this, "Microsoft-aanmelding kon niet worden gestart.", Toast.LENGTH_LONG).show();
-        }
+        if (deviceCodePolling) return;
+        deviceCodePolling = true;
+        if (accountFeedback != null) accountFeedback.setText("Microsoft vraagt een tijdelijke aanmeldcode aan…");
+        authExecutor.execute(() -> {
+            try {
+                MicrosoftDeviceCodeClient client = new MicrosoftDeviceCodeClient(clientId);
+                MicrosoftDeviceCodeClient.DeviceCode code = client.requestDeviceCode();
+                runOnUiThread(() -> showDeviceCode(code));
+                long deadline = System.currentTimeMillis() + TimeUnit.SECONDS.toMillis(code.getExpiresInSeconds());
+                long interval = code.getIntervalSeconds();
+                while (deviceCodePolling && System.currentTimeMillis() < deadline) {
+                    Thread.sleep(TimeUnit.SECONDS.toMillis(interval));
+                    if (!deviceCodePolling) return;
+                    MicrosoftDeviceCodeClient.TokenResult result = client.pollToken(code);
+                    if (result.isSuccessful()) {
+                        new SecureTokenStore(getApplicationContext()).save(
+                            result.getAccessToken(), result.getRefreshToken());
+                        deviceCodePolling = false;
+                        runOnUiThread(() -> {
+                            if (isFinishing() || isDestroyed()) return;
+                            renderPage();
+                            Toast.makeText(this, "Microsoft-aanmelding gelukt. Xbox-rechten nog niet gecontroleerd.",
+                                Toast.LENGTH_LONG).show();
+                        });
+                        return;
+                    }
+                    if (result.isAuthorizationPending()) continue;
+                    if (result.isSlowDown()) { interval += 5L; continue; }
+                    finishDeviceCodeFlow(result.isExpired()
+                        ? "De Microsoft-aanmeldcode is verlopen. Start opnieuw."
+                        : result.isDeclined() ? "De Microsoft-aanmelding is geweigerd of geannuleerd."
+                        : "Microsoft-aanmelding mislukt: " + result.getError());
+                    return;
+                }
+                if (deviceCodePolling) finishDeviceCodeFlow("De Microsoft-aanmeldcode is verlopen. Start opnieuw.");
+            } catch (Exception exception) {
+                finishDeviceCodeFlow("Microsoft-aanmelding kon niet worden voltooid. Controleer Client ID en appregistratie.");
+            }
+        });
+    }
+
+    private void showDeviceCode(MicrosoftDeviceCodeClient.DeviceCode code) {
+        if (isFinishing() || isDestroyed()) return;
+        if (selectedDestination != 5) { selectedDestination = 5; renderNavigation(); }
+        content.removeAllViews();
+        pageHeading("Microsoft aanmelden", "Voltooi de aanmelding op je telefoon.");
+        infoCard("1 • OPEN OP JE TELEFOON", code.getVerificationUri(),
+            "Open deze Microsoft-verificatiepagina op je telefoon of computer.");
+        LinearLayout codePanel = panel();
+        codePanel.setPadding(dp(24), dp(24), dp(24), dp(24));
+        codePanel.addView(text("JOUW TIJDELIJKE CODE", 12, PURPLE, true));
+        TextView codeValue = text(code.getUserCode(), 34, WHITE, true);
+        codeValue.setGravity(Gravity.CENTER);
+        codePanel.addView(codeValue, top(10));
+        content.addView(codePanel, top(14));
+        Button open = actionButton("OPEN MICROSOFT-AANMELDPAGINA");
+        open.setOnClickListener(v -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(code.getVerificationUri()))));
+        content.addView(open, top(14));
+        accountFeedback = text("Wacht op bevestiging door Microsoft… Laat Kadris Cloud openstaan op de tv.",
+            14, MUTED, false);
+        content.addView(accountFeedback, top(12));
+        Button cancel = actionButton("ANNULEREN");
+        cancel.setOnClickListener(v -> { deviceCodePolling = false; renderPage(); });
+        content.addView(cancel, top(12));
+        codeValue.setFocusable(true);
+        codeValue.requestFocus();
+    }
+
+    private void finishDeviceCodeFlow(String message) {
+        deviceCodePolling = false;
+        runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            if (selectedDestination != 5) { selectedDestination = 5; renderNavigation(); }
+            renderPage();
+            if (accountFeedback != null) accountFeedback.setText(message);
+        });
     }
 
     private void handleMicrosoftCallback(Intent intent) {
