@@ -28,10 +28,13 @@ import java.util.HashSet;
 import java.util.Set;
 import nl.kadris.cloud.catalog.Game;
 import nl.kadris.cloud.catalog.GameCatalog;
-import nl.kadris.cloud.catalog.CatalogRepository;
 import nl.kadris.cloud.catalog.CatalogSnapshot;
-import nl.kadris.cloud.catalog.CsvCatalogProvider;
 import android.widget.Toast;
+import nl.kadris.cloud.catalog.CatalogSnapshotStore;
+import nl.kadris.cloud.catalog.CatalogSyncManager;
+import nl.kadris.cloud.catalog.SharedPreferencesCatalogSnapshotStore;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public final class MainActivity extends Activity {
     private static final int BG = Color.rgb(8, 11, 23);
@@ -48,7 +51,9 @@ public final class MainActivity extends Activity {
     private LinearLayout navigation;
     private LinearLayout content;
     private int selectedDestination = 0;
-    private CatalogSnapshot importedCatalog;
+    private CatalogSnapshot catalogSnapshot;
+    private CatalogSyncManager catalogSyncManager;
+    private final ExecutorService catalogExecutor = Executors.newSingleThreadExecutor();
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -58,7 +63,28 @@ public final class MainActivity extends Activity {
             View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
             | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
         if (state != null) selectedDestination = state.getInt("destination", 0);
+        CatalogSnapshotStore store = new SharedPreferencesCatalogSnapshotStore(
+            getSharedPreferences("kadris_catalog", MODE_PRIVATE));
+        catalogSyncManager = new CatalogSyncManager(null, store, 6L * 60L * 60L * 1000L);
+        catalogSnapshot = catalogSyncManager.current(System.currentTimeMillis());
         buildApplication();
+        refreshCatalogInBackground();
+    }
+
+    @Override protected void onDestroy() {
+        catalogExecutor.shutdownNow();
+        super.onDestroy();
+    }
+
+    private void refreshCatalogInBackground() {
+        catalogExecutor.execute(() -> {
+            CatalogSnapshot refreshed = catalogSyncManager.refresh(System.currentTimeMillis());
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                catalogSnapshot = refreshed;
+                if (selectedDestination == 1 || selectedDestination == 2 || selectedDestination == 3) renderPage();
+            });
+        });
     }
 
     @Override protected void onSaveInstanceState(Bundle out) {
@@ -226,8 +252,8 @@ public final class MainActivity extends Activity {
 
     private void renderCatalogResults(String query, LinearLayout results) {
         results.removeAllViews();
-        CatalogSnapshot snapshot = importedCatalog != null ? importedCatalog
-            : CatalogRepository.load(null, System.currentTimeMillis());
+        CatalogSnapshot snapshot = catalogSnapshot != null ? catalogSnapshot
+            : catalogSyncManager.current(System.currentTimeMillis());
         java.util.List<Game> matches = GameCatalog.search(snapshot.getGames(), query);
         if (snapshot.getState() != CatalogSnapshot.State.READY) {
             String title = snapshot.getState() == CatalogSnapshot.State.SOURCE_UNAVAILABLE
@@ -260,15 +286,15 @@ public final class MainActivity extends Activity {
     }
 
     private void renderLibrary() {
-        pageHeading("Bibliotheek", "Alle games uit de momenteel geïmporteerde catalogus.");
-        if (importedCatalog == null || importedCatalog.getState() != CatalogSnapshot.State.READY) {
+        pageHeading("Bibliotheek", "Je games uit de automatisch bijgewerkte catalogus.");
+        if (catalogSnapshot == null || catalogSnapshot.getGames().isEmpty()) {
             infoCard("MIJN GAMES", "Nog geen catalogus geladen",
-                "Importeer eerst een CSV-bestand via Ontdekken. Er worden geen voorbeeldgames verzonnen.");
+                "De automatische catalogusbron is nog niet aangesloten. Je hoeft op de tv geen bestanden te importeren. Er worden geen voorbeeldgames verzonnen.");
             return;
         }
-        java.util.List<Game> games = importedCatalog.getGames();
-        infoCard("CATALOGUS", games.size() + " game(s)", "Bron: " + importedCatalog.getSourceName()
-            + ". Beschikbaarheid wordt overgenomen uit het bestand en is niet automatisch door Microsoft geverifieerd.");
+        java.util.List<Game> games = catalogSnapshot.getGames();
+        infoCard("CATALOGUS", games.size() + " game(s)", "Bron: " + catalogSnapshot.getSourceName()
+            + ". Status: " + catalogSnapshot.getState().name() + ".");
         for (Game game : games) addGameCard(content, game, () -> renderPage());
     }
 
@@ -280,20 +306,20 @@ public final class MainActivity extends Activity {
                 "Voeg een game toe vanuit Ontdekken of Bibliotheek.");
             return;
         }
-        if (importedCatalog == null || importedCatalog.getState() != CatalogSnapshot.State.READY) {
+        if (catalogSnapshot == null || catalogSnapshot.getGames().isEmpty()) {
             infoCard("OPGESLAGEN", favorites.size() + " game-ID(s)",
                 "Je favorieten zijn lokaal bewaard. Importeer de bijbehorende catalogus opnieuw om titels te tonen.");
             return;
         }
         java.util.List<Game> savedGames = new java.util.ArrayList<>();
-        for (Game game : importedCatalog.getGames()) {
+        for (Game game : catalogSnapshot.getGames()) {
             if (favorites.contains(game.getId())) savedGames.add(game);
         }
         infoCard("OPGESLAGEN", savedGames.size() + " game(s) in deze catalogus",
             "Favorieten worden lokaal op dit apparaat bewaard.");
         if (savedGames.isEmpty()) {
             infoCard("CATALOGUS", "Geen overeenkomende titels",
-                "De opgeslagen favorieten-ID's staan niet in de huidige CSV-catalogus.");
+                "De opgeslagen favorieten-ID's staan niet in de huidige catalogus.");
             return;
         }
         for (Game game : savedGames) addGameCard(content, game, () -> renderPage());
