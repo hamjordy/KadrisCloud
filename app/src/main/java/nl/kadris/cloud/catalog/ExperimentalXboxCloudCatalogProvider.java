@@ -70,6 +70,7 @@ public final class ExperimentalXboxCloudCatalogProvider implements CatalogProvid
 
     static List<String> parseProductIds(JSONArray entries) {
         List<String> productIds = new ArrayList<>();
+        java.util.Set<String> seen = new java.util.LinkedHashSet<>();
         if (entries == null) return Collections.emptyList();
         for (int i = 0; i < entries.length(); i++) {
             JSONObject item = entries.optJSONObject(i);
@@ -78,7 +79,7 @@ public final class ExperimentalXboxCloudCatalogProvider implements CatalogProvid
             // type=Sigl); it is metadata, not a product entry.
             if ("Sigl".equalsIgnoreCase(item.optString("type", "").trim())) continue;
             String id = item.optString("id", "").trim();
-            if (!id.isEmpty() && !productIds.contains(id)) productIds.add(id);
+            if (!id.isEmpty() && seen.add(id)) productIds.add(id);
         }
         return Collections.unmodifiableList(productIds);
     }
@@ -129,7 +130,10 @@ public final class ExperimentalXboxCloudCatalogProvider implements CatalogProvid
         try {
             byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
             connection.setFixedLengthStreamingMode(bytes.length);
-            connection.getOutputStream().write(bytes);
+            try (java.io.OutputStream output = connection.getOutputStream()) {
+                output.write(bytes);
+                output.flush();
+            }
             return readResponse(connection);
         } finally {
             connection.disconnect();
