@@ -169,7 +169,9 @@ public final class MainActivity extends Activity {
                     leftFlat, rightFlat,
                     event.getAxisValue(MotionEvent.AXIS_HAT_X),
                     event.getAxisValue(MotionEvent.AXIS_HAT_Y), hasHat));
-                return true;
+                // Diagnostics observe input; they must not consume events needed by Android
+                // compatibility layers or another focused gameplay surface.
+                return super.onGenericMotionEvent(event);
             }
         }
         return super.onGenericMotionEvent(event);
