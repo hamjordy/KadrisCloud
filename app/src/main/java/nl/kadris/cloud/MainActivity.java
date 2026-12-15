@@ -9,109 +9,251 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
 public final class MainActivity extends Activity {
-    private static final int BG = Color.rgb(9, 12, 24);
-    private static final int PANEL = Color.rgb(20, 26, 46);
-    private static final int PURPLE = Color.rgb(130, 91, 255);
-    private static final int MUTED = Color.rgb(160, 170, 195);
+    private static final int BG = Color.rgb(8, 11, 23);
+    private static final int PANEL = Color.rgb(19, 25, 44);
+    private static final int PANEL_FOCUS = Color.rgb(42, 35, 75);
+    private static final int PURPLE = Color.rgb(139, 102, 255);
+    private static final int WHITE = Color.rgb(245, 247, 255);
+    private static final int MUTED = Color.rgb(157, 168, 194);
+    private static final String[] DESTINATIONS = {
+        "Home", "Ontdekken", "Bibliotheek", "Favorieten", "Sessies", "Account", "Instellingen"
+    };
+
+    private LinearLayout root;
+    private LinearLayout navigation;
+    private LinearLayout content;
+    private int selectedDestination = 0;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        getWindow().setStatusBarColor(BG);
+        getWindow().setNavigationBarColor(BG);
         getWindow().getDecorView().setSystemUiVisibility(
             View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
             | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
-        setContentView(buildHome());
+        if (state != null) selectedDestination = state.getInt("destination", 0);
+        buildApplication();
     }
 
-    private View buildHome() {
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
-        scroll.setBackgroundColor(BG);
+    @Override protected void onSaveInstanceState(Bundle out) {
+        out.putInt("destination", selectedDestination);
+        super.onSaveInstanceState(out);
+    }
 
-        LinearLayout page = new LinearLayout(this);
-        page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(dp(42), dp(28), dp(42), dp(36));
-        scroll.addView(page);
+    private void buildApplication() {
+        root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(BG);
+        root.setPadding(dp(28), dp(18), dp(28), dp(20));
+        setContentView(root);
 
-        TextView brand = text("KADRIS CLOUD", 14, PURPLE, true);
-        page.addView(brand);
-        TextView title = text("Jouw games. Eén plek.", 34, Color.WHITE, true);
-        LinearLayout.LayoutParams titleParams = params(-1, -2);
-        titleParams.topMargin = dp(12);
-        page.addView(title, titleParams);
-        TextView subtitle = text("Cloud gaming dashboard  •  Android TV preview", 16, MUTED, false);
-        LinearLayout.LayoutParams subParams = params(-1, -2);
-        subParams.topMargin = dp(8);
-        page.addView(subtitle, subParams);
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        root.addView(header, new LinearLayout.LayoutParams(-1, dp(54)));
+
+        TextView brand = text("KADRIS", 17, WHITE, true);
+        header.addView(brand);
+        TextView cloud = text(" CLOUD", 17, PURPLE, true);
+        header.addView(cloud);
+        View spacer = new View(this);
+        header.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1));
+        TextView accountState = text("ACCOUNT NIET GEKOPPELD", 11, MUTED, true);
+        header.addView(accountState);
+
+        HorizontalScrollView navScroll = new HorizontalScrollView(this);
+        navScroll.setHorizontalScrollBarEnabled(false);
+        navScroll.setFillViewport(false);
+        LinearLayout.LayoutParams navParams = new LinearLayout.LayoutParams(-1, dp(58));
+        navParams.topMargin = dp(12);
+        root.addView(navScroll, navParams);
+        navigation = new LinearLayout(this);
+        navigation.setGravity(Gravity.CENTER_VERTICAL);
+        navigation.setOrientation(LinearLayout.HORIZONTAL);
+        navScroll.addView(navigation);
+
+        content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setFocusable(false);
+        LinearLayout.LayoutParams contentParams = new LinearLayout.LayoutParams(-1, 0, 1);
+        contentParams.topMargin = dp(12);
+        root.addView(content, contentParams);
+        renderNavigation();
+        renderPage();
+    }
+
+    private void renderNavigation() {
+        navigation.removeAllViews();
+        for (int i = 0; i < DESTINATIONS.length; i++) {
+            final int destination = i;
+            TextView item = text(DESTINATIONS[i], 14, i == selectedDestination ? WHITE : MUTED, true);
+            item.setGravity(Gravity.CENTER);
+            item.setPadding(dp(17), dp(10), dp(17), dp(10));
+            item.setFocusable(true);
+            item.setClickable(true);
+            item.setBackground(navBackground(i == selectedDestination, false));
+            item.setOnClickListener(v -> {
+                selectedDestination = destination;
+                renderNavigation();
+                renderPage();
+            });
+            item.setOnFocusChangeListener((v, focused) ->
+                item.setBackground(navBackground(destination == selectedDestination, focused)));
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, dp(46));
+            p.setMargins(0, 0, dp(8), 0);
+            navigation.addView(item, p);
+        }
+    }
+
+    private GradientDrawable navBackground(boolean selected, boolean focused) {
+        int fill = focused ? PANEL_FOCUS : (selected ? Color.rgb(35, 31, 62) : BG);
+        int stroke = focused ? PURPLE : (selected ? Color.rgb(75, 62, 125) : BG);
+        return rounded(fill, stroke, 12);
+    }
+
+    private void renderPage() {
+        content.removeAllViews();
+        switch (selectedDestination) {
+            case 1: renderDiscover(); break;
+            case 2: renderLibrary(); break;
+            case 3: renderFavorites(); break;
+            case 4: renderSessions(); break;
+            case 5: renderAccount(); break;
+            case 6: renderSettings(); break;
+            default: renderHome();
+        }
+    }
+
+    private void renderHome() {
+        content.addView(text("JOUW CLOUDGAMING HUB", 12, PURPLE, true));
+        content.addView(text("Jouw games. Eén plek.", 32, WHITE, true), top(8));
+        content.addView(text("Een eigen overzicht voor cloudgaming, bibliotheek en speelsessies.", 15, MUTED, false), top(7));
 
         LinearLayout hero = panel();
-        LinearLayout.LayoutParams heroParams = params(-1, -2);
-        heroParams.topMargin = dp(28);
-        page.addView(hero, heroParams);
         hero.setPadding(dp(24), dp(22), dp(24), dp(22));
-        hero.addView(text("KLAAR OM TE SPELEN?", 13, PURPLE, true));
-        hero.addView(text("Xbox Cloud Gaming", 25, Color.WHITE, true), top(8));
-        hero.addView(text("Open de officiële Xbox-cloudgamingpagina. Je Microsoft-account en eventuele abonnementen blijven bij Microsoft.", 15, MUTED, false), top(8));
-        Button play = actionButton("OPEN XBOX CLOUD GAMING");
-        hero.addView(play, top(18));
-        play.setOnClickListener(v -> openXboxCloud());
+        hero.addView(text("DIRECT NAAR CLOUDGAMING", 12, PURPLE, true));
+        hero.addView(text("Xbox Cloud Gaming", 25, WHITE, true), top(8));
+        hero.addView(text("Start via de officiële Xbox-route. Je accountgegevens blijven bij Microsoft.", 15, MUTED, false), top(7));
+        Button launch = actionButton("OPEN XBOX CLOUD GAMING");
+        launch.setOnClickListener(v -> openXboxCloud());
+        hero.addView(launch, top(16));
+        LinearLayout.LayoutParams heroParams = new LinearLayout.LayoutParams(-1, -2);
+        heroParams.topMargin = dp(22);
+        content.addView(hero, heroParams);
 
-        page.addView(text("JOUW BIBLIOTHEEK", 13, MUTED, true), top(30));
-        page.addView(text("Je gameoverzicht verschijnt hier zodra een toegestane cataloguskoppeling beschikbaar is.", 17, Color.WHITE, true), top(10));
+        content.addView(text("SNEL NAAR", 12, MUTED, true), top(22));
+        LinearLayout tiles = new LinearLayout(this);
+        tiles.setOrientation(LinearLayout.HORIZONTAL);
+        content.addView(tiles, top(10));
+        tiles.addView(tile("ONTDEKKEN", "Zoek straks in de gamecatalogus", 1), weighted());
+        tiles.addView(tile("BIBLIOTHEEK", "Jouw opgeslagen games", 2), weighted());
+        tiles.addView(tile("SESSIES", "Jouw Kadris-speelgeschiedenis", 4), weighted());
 
-        LinearLayout cards = new LinearLayout(this);
-        cards.setOrientation(LinearLayout.HORIZONTAL);
-        page.addView(cards, top(16));
-        cards.addView(gameCard("GAMEBIBLIOTHEEK", "Nog niet gekoppeld", "Catalogusstatus: niet beschikbaar"));
-        cards.addView(gameCard("FAVORIETEN", "Jouw selectie", "Bewaar straks je favorieten"));
-        cards.addView(gameCard("SESSIES", "Speelgeschiedenis", "Lokale Kadris-statistieken"));
-
-        page.addView(text("APPSTATUS", 13, MUTED, true), top(28));
-        page.addView(text("Xbox-account: niet gekoppeld", 15, Color.WHITE, false), top(10));
-        page.addView(text("Abonnement: onbekend  •  Streaming: via officiële Xbox-route", 14, MUTED, false), top(6));
-        page.addView(text("Preview 0.1.0 — geen stream- of accountkoppeling actief.", 13, MUTED, false), top(18));
-        return scroll;
+        content.addView(text("SYSTEEMSTATUS", 12, MUTED, true), top(22));
+        content.addView(text("Microsoft-account: niet gekoppeld", 14, WHITE, false), top(8));
+        content.addView(text("Abonnement: onbekend  •  Catalogus: nog niet aangesloten", 13, MUTED, false), top(5));
     }
 
-    private View gameCard(String heading, String title, String detail) {
+    private void renderDiscover() {
+        pageHeading("Ontdekken", "Vind games en controleer waar ze beschikbaar zijn.");
+        infoCard("GAMECATALOGUS", "Nog niet aangesloten", "We bouwen eerst een betrouwbare catalogusbron. Games worden pas als speelbaar getoond wanneer beschikbaarheid gecontroleerd is.");
+        infoCard("ZOEKEN & FILTEREN", "Komt in fase 2", "Zoeken op titel, genre, platform en geverifieerde cloudbeschikbaarheid.");
+    }
+
+    private void renderLibrary() {
+        pageHeading("Bibliotheek", "Je persoonlijke verzameling op één plek.");
+        infoCard("MIJN GAMES", "Nog geen games", "Games verschijnen hier zodra een toegestane cataloguskoppeling beschikbaar is.");
+        infoCard("BESCHIKBAARHEID", "Nog niet geverifieerd", "Onbekende beschikbaarheid wordt duidelijk als onbekend weergegeven.");
+    }
+
+    private void renderFavorites() {
+        pageHeading("Favorieten", "Bewaar games die je later wilt spelen.");
+        infoCard("FAVORIETEN", "Nog niets opgeslagen", "Vanuit de gamecatalogus kun je straks games aan je favorieten toevoegen.");
+    }
+
+    private void renderSessions() {
+        pageHeading("Speelsessies", "Bekijk je gebruik binnen Kadris Cloud.");
+        infoCard("SESSIEHISTORIE", "Nog geen sessies", "Kadris kan later eigen sessieduur bijhouden. Dit is geen officiële Xbox-speeltijd.");
+    }
+
+    private void renderAccount() {
+        pageHeading("Account", "Beheer de verbinding met je Microsoft-account.");
+        infoCard("MICROSOFT", "Niet gekoppeld", "Veilige aanmelding wordt pas toegevoegd wanneer de juiste officiële app-flow en machtigingen zijn vastgesteld.");
+        infoCard("ABONNEMENT", "Status onbekend", "We tonen nooit een abonnement als geverifieerd zonder betrouwbare, toegestane bevestiging.");
+    }
+
+    private void renderSettings() {
+        pageHeading("Instellingen", "Voorkeuren en apparaatinformatie.");
+        infoCard("APP-VERSIE", "Kadris Cloud 0.1.0", "Vroege ontwikkelversie. Nog niet geschikt als release.");
+        infoCard("APPARAAT", "Platform: Android", "TV- en telefoonindeling worden stapsgewijs getest.");
+    }
+
+    private void pageHeading(String heading, String subtitle) {
+        content.addView(text(heading, 30, WHITE, true));
+        content.addView(text(subtitle, 15, MUTED, false), top(7));
+    }
+
+    private void infoCard(String heading, String title, String detail) {
         LinearLayout card = panel();
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(16), dp(16), dp(16), dp(16));
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(150), 1f);
-        p.setMargins(0, 0, dp(12), 0);
+        card.setPadding(dp(20), dp(17), dp(20), dp(17));
         card.addView(text(heading, 11, PURPLE, true));
-        card.addView(text(title, 17, Color.WHITE, true), top(12));
-        card.addView(text(detail, 12, MUTED, false), top(8));
+        card.addView(text(title, 19, WHITE, true), top(7));
+        card.addView(text(detail, 14, MUTED, false), top(6));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.topMargin = dp(14);
+        content.addView(card, p);
+    }
+
+    private View tile(String heading, String detail, int destination) {
+        LinearLayout card = panel();
+        card.setPadding(dp(16), dp(16), dp(16), dp(16));
         card.setFocusable(true);
-        card.setFocusableInTouchMode(true);
-        card.setOnFocusChangeListener((v, focused) -> card.setBackground(round(focused ? Color.rgb(44, 39, 78) : PANEL, focused ? PURPLE : Color.rgb(39, 47, 72), 14)));
+        card.setClickable(true);
+        card.addView(text(heading, 12, PURPLE, true));
+        card.addView(text(detail, 14, WHITE, true), top(8));
+        card.setOnClickListener(v -> {
+            selectedDestination = destination;
+            renderNavigation();
+            renderPage();
+        });
+        card.setOnFocusChangeListener((v, focused) ->
+            card.setBackground(rounded(focused ? PANEL_FOCUS : PANEL, focused ? PURPLE : Color.rgb(39, 47, 72), 14)));
         return card;
+    }
+
+    private LinearLayout.LayoutParams weighted() {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(112), 1);
+        p.setMargins(0, 0, dp(10), 0);
+        return p;
     }
 
     private Button actionButton(String label) {
         Button b = new Button(this);
         b.setText(label);
-        b.setTextColor(Color.WHITE);
-        b.setTextSize(14);
+        b.setTextColor(WHITE);
+        b.setTextSize(13);
         b.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         b.setAllCaps(false);
-        b.setPadding(dp(18), dp(8), dp(18), dp(8));
-        b.setBackground(round(PURPLE, PURPLE, 10));
+        b.setPadding(dp(16), dp(8), dp(16), dp(8));
+        b.setBackground(rounded(PURPLE, PURPLE, 10));
         b.setFocusable(true);
-        b.setOnFocusChangeListener((v, focused) -> b.setBackground(round(focused ? Color.rgb(159, 130, 255) : PURPLE, Color.WHITE, 10)));
+        b.setOnFocusChangeListener((v, focused) ->
+            b.setBackground(rounded(focused ? Color.rgb(160, 132, 255) : PURPLE, WHITE, 10)));
         return b;
     }
 
     private void openXboxCloud() {
         try {
-            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.xbox.com/play"));
-            startActivity(intent);
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.xbox.com/play")));
         } catch (Exception e) {
             Toast.makeText(this, "Xbox Cloud Gaming kan niet worden geopend op dit apparaat.", Toast.LENGTH_LONG).show();
         }
@@ -120,7 +262,7 @@ public final class MainActivity extends Activity {
     private LinearLayout panel() {
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL);
-        l.setBackground(round(PANEL, Color.rgb(39, 47, 72), 14));
+        l.setBackground(rounded(PANEL, Color.rgb(39, 47, 72), 14));
         return l;
     }
 
@@ -133,19 +275,21 @@ public final class MainActivity extends Activity {
         return t;
     }
 
-    private GradientDrawable round(int color, int stroke, int radius) {
+    private GradientDrawable rounded(int fill, int stroke, int radius) {
         GradientDrawable d = new GradientDrawable();
-        d.setColor(color);
+        d.setColor(fill);
         d.setCornerRadius(dp(radius));
         d.setStroke(dp(1), stroke);
         return d;
     }
 
-    private LinearLayout.LayoutParams params(int w, int h) { return new LinearLayout.LayoutParams(w, h); }
     private LinearLayout.LayoutParams top(int margin) {
-        LinearLayout.LayoutParams p = params(-1, -2);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         p.topMargin = dp(margin);
         return p;
     }
-    private int dp(int value) { return (int)(value * getResources().getDisplayMetrics().density + 0.5f); }
+
+    private int dp(int value) {
+        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
 }
