@@ -18,8 +18,9 @@ import java.util.List;
  *
  * This feed is undocumented by Microsoft and may change or stop working. It is
  * intentionally isolated behind CatalogProvider and must not be described as
- * an officially supported integration. SIGL membership is catalog evidence,
- * not proof of an individual account's subscription or entitlement.
+ * an officially supported integration. Requests must not impersonate an
+ * official Xbox client. SIGL membership is catalog evidence, not proof of an
+ * individual account's subscription or entitlement.
  */
 public final class ExperimentalXboxCloudCatalogProvider implements CatalogProvider {
     private static final String CLOUD_ALL_SIGL = "29a81209-df6f-41fd-a528-2ae6b91f719c";
@@ -124,9 +125,6 @@ public final class ExperimentalXboxCloudCatalogProvider implements CatalogProvid
         connection.setReadTimeout(READ_TIMEOUT_MS);
         connection.setRequestProperty("Accept", "application/json");
         connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
-        connection.setRequestProperty("ms-cv", "0");
-        connection.setRequestProperty("calling-app-name", "Xbox Cloud Gaming Web");
-        connection.setRequestProperty("calling-app-version", "21.0.0");
         try {
             byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
             connection.setFixedLengthStreamingMode(bytes.length);
