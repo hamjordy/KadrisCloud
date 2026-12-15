@@ -973,9 +973,9 @@ public final class MainActivity extends Activity {
         boolean gamepadFeature = getPackageManager().hasSystemFeature(PackageManager.FEATURE_GAMEPAD);
         ControllerProfile controller = ControllerProfile.create(
             connectedGamepads, connectedDpads, gamepadFeature);
-        controllerStatusFeedback.setText("BEDIENING • " + controller.getStatus() + "\\n"
+        controllerStatusFeedback.setText("BEDIENING • " + controller.getStatus() + "\n"
             + controller.getSummary()
-            + "\\nAangesloten apparaten worden automatisch bijgewerkt. Dit bevestigt niet dat een externe cloudgame de invoer ontvangt.");
+            + "\nAangesloten apparaten worden automatisch bijgewerkt. Dit bevestigt niet dat een externe cloudgame de invoer ontvangt.");
     }
 
     private void runXboxEndpointProbe() {
