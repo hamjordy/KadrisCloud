@@ -79,6 +79,7 @@ public final class MainActivity extends Activity {
     private TextView accountFeedback;
     private final ExecutorService authExecutor = Executors.newSingleThreadExecutor();
     private volatile boolean deviceCodePolling;
+    private volatile boolean tokenRefreshAttempted;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -551,8 +552,50 @@ public final class MainActivity extends Activity {
             : connected ? metadataStatus
             : "Klaar om Microsoft Device Code-aanmelding te starten.", 13, MUTED, false);
         content.addView(accountFeedback, top(10));
+        if (connected && tokenMetadata != null
+                && tokenMetadata.expiresSoon(System.currentTimeMillis(), TimeUnit.MINUTES.toMillis(5))
+                && !tokenRefreshAttempted) {
+            refreshMicrosoftTokenInBackground(store, tokenMetadata);
+        }
         infoCard("ABONNEMENT", "Status onbekend",
             "Een Microsoft-login bewijst niet automatisch dat je Game Pass- of cloudrechten hebt. Die blijven onbekend totdat een toegestane bron ze bevestigt.");
+    }
+
+    private void refreshMicrosoftTokenInBackground(SecureTokenStore store, OAuthTokenMetadata metadata) {
+        tokenRefreshAttempted = true;
+        if (accountFeedback != null) accountFeedback.setText("Microsoft-token verloopt bijna; veilige vernieuwing wordt geprobeerd…");
+        authExecutor.execute(() -> {
+            try {
+                String refreshToken = store.readRefreshToken();
+                if (refreshToken.isEmpty()) throw new IllegalStateException("Geen refresh token beschikbaar");
+                MicrosoftDeviceCodeClient client = new MicrosoftDeviceCodeClient(BuildConfig.MICROSOFT_CLIENT_ID);
+                MicrosoftDeviceCodeClient.TokenResult refreshed =
+                    client.refreshAccessToken(refreshToken, metadata.getScope());
+                if (!refreshed.isSuccessful()) {
+                    throw new IllegalStateException("Microsoft refresh geweigerd: " + refreshed.getError());
+                }
+                String rotatedRefreshToken = refreshed.getRefreshToken().isEmpty()
+                    ? refreshToken : refreshed.getRefreshToken();
+                String scope = refreshed.getScope().isEmpty() ? metadata.getScope() : refreshed.getScope();
+                if (refreshed.getExpiresInSeconds() <= 0L) {
+                    throw new IllegalStateException("Microsoft gaf geen geldige tokenvervalduur terug");
+                }
+                store.save(refreshed.getAccessToken(), rotatedRefreshToken,
+                    refreshed.getTokenType(), scope, System.currentTimeMillis(),
+                    refreshed.getExpiresInSeconds());
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    renderPage();
+                    Toast.makeText(this, "Microsoft-token veilig vernieuwd.", Toast.LENGTH_SHORT).show();
+                });
+            } catch (Exception exception) {
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    if (accountFeedback != null) accountFeedback.setText(
+                        "Token vernieuwen lukte niet. Meld opnieuw aan via Microsoft; Xbox Cloud-toegang blijft onbevestigd.");
+                });
+            }
+        });
     }
 
     private void beginMicrosoftSignIn() {
