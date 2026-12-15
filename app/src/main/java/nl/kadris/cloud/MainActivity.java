@@ -27,6 +27,8 @@ import java.util.HashSet;
 import java.util.Set;
 import nl.kadris.cloud.catalog.Game;
 import nl.kadris.cloud.catalog.GameCatalog;
+import nl.kadris.cloud.catalog.CatalogRepository;
+import nl.kadris.cloud.catalog.CatalogSnapshot;
 import android.widget.Toast;
 
 public final class MainActivity extends Activity {
@@ -221,11 +223,20 @@ public final class MainActivity extends Activity {
 
     private void renderCatalogResults(String query, LinearLayout results) {
         results.removeAllViews();
-        java.util.List<Game> matches = GameCatalog.search(Collections.emptyList(), query);
+        CatalogSnapshot snapshot = CatalogRepository.load(null, System.currentTimeMillis());
+        java.util.List<Game> matches = GameCatalog.search(snapshot.getGames(), query);
+        if (snapshot.getState() != CatalogSnapshot.State.READY) {
+            String title = snapshot.getState() == CatalogSnapshot.State.SOURCE_UNAVAILABLE
+                ? "Geen goedgekeurde gegevensbron"
+                : "Catalogus nog niet gevuld";
+            infoCardIn(results, "CATALOGUSSTATUS", title,
+                "Status: " + snapshot.getState().name() + ". " + snapshot.getSourceName()
+                + ". De zoekfunctie is aangesloten op het catalogusmodel, maar er is nog geen toegestane gamefeed geconfigureerd. Daarom tonen we geen verzonnen games.");
+            return;
+        }
         if (matches.isEmpty()) {
-            infoCardIn(results, "CATALOGUS NOG LEEG",
-                query == null || query.trim().isEmpty() ? "Nog geen games geladen" : "Geen resultaten",
-                "De zoekfunctie is aangesloten op het catalogusmodel. Een betrouwbare gamegegevensbron moet nog worden gekoppeld; daarom tonen we geen verzonnen games.");
+            infoCardIn(results, "ZOEKRESULTATEN", "Geen resultaten",
+                "Er zijn geen games gevonden die bij deze zoekopdracht passen.");
             return;
         }
         for (Game game : matches) {
