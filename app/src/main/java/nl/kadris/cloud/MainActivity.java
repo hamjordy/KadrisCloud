@@ -656,6 +656,8 @@ public final class MainActivity extends Activity {
                             xboxIdentityReady = true;
                             xboxIdentityMessage = "Xbox-identiteit bevestigd. Extra xCloud-autorisatie wordt experimenteel getest.";
                             try {
+                                // Never leave an old token looking like a fresh authorization result.
+                                tokenStore.clearExperimentalCloudXstsToken();
                                 String cloudXsts = new XboxIdentityClient()
                                     .requestExperimentalCloudXsts(xbox.getUserToken());
                                 tokenStore.saveExperimentalCloudXstsToken(cloudXsts);
