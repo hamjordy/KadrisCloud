@@ -45,13 +45,7 @@ public final class ExperimentalXboxCloudCatalogProvider implements CatalogProvid
     @Override public List<Game> loadGames() throws Exception {
         JSONArray entries = new JSONArray(get(
             SIGL_URL + "&market=" + encode(market) + "&language=" + encode(language)));
-        List<String> productIds = new ArrayList<>();
-        for (int i = 0; i < entries.length(); i++) {
-            JSONObject item = entries.optJSONObject(i);
-            if (item == null) continue;
-            String id = item.optString("id", "").trim();
-            if (!id.isEmpty() && !productIds.contains(id)) productIds.add(id);
-        }
+        List<String> productIds = parseProductIds(entries);
         if (productIds.isEmpty()) {
             throw new IllegalStateException("Xbox cloud catalog returned no product IDs");
         }
@@ -65,21 +59,42 @@ public final class ExperimentalXboxCloudCatalogProvider implements CatalogProvid
             body.put("Products", batch);
             String url = HYDRATION_URL + "&market=" + encode(market)
                 + "&language=" + encode(language);
-            JSONObject hydrated = new JSONObject(post(url, body.toString()));
-            for (int i = 0; i < batch.length(); i++) {
-                String productId = batch.optString(i, "");
-                JSONObject product = hydrated.optJSONObject(productId);
-                if (product == null) continue;
-                String title = firstNonBlank(product.optString("ProductTitle", ""),
-                    product.optString("title", ""));
-                if (title.isEmpty()) continue;
-                String genre = product.optString("ProductGenre", "");
-                games.add(new Game(productId, title, genre,
-                    Collections.singletonList("Xbox Cloud Gaming"), CloudAvailability.AVAILABLE));
-            }
+            String hydrated = post(url, body.toString());
+            games.addAll(parseHydratedGames(hydrated, batch));
         }
         if (games.isEmpty()) {
             throw new IllegalStateException("Xbox cloud catalog IDs could not be hydrated");
+        }
+        return Collections.unmodifiableList(games);
+    }
+
+    static List<String> parseProductIds(JSONArray entries) {
+        List<String> productIds = new ArrayList<>();
+        if (entries == null) return Collections.emptyList();
+        for (int i = 0; i < entries.length(); i++) {
+            JSONObject item = entries.optJSONObject(i);
+            if (item == null) continue;
+            String id = item.optString("id", "").trim();
+            if (!id.isEmpty() && !productIds.contains(id)) productIds.add(id);
+        }
+        return Collections.unmodifiableList(productIds);
+    }
+
+    static List<Game> parseHydratedGames(String response, JSONArray requestedIds) throws Exception {
+        if (response == null || requestedIds == null) return Collections.emptyList();
+        JSONObject hydrated = new JSONObject(response);
+        List<Game> games = new ArrayList<>();
+        for (int i = 0; i < requestedIds.length(); i++) {
+            String productId = requestedIds.optString(i, "").trim();
+            if (productId.isEmpty()) continue;
+            JSONObject product = hydrated.optJSONObject(productId);
+            if (product == null) continue;
+            String title = firstNonBlank(product.optString("ProductTitle", ""),
+                product.optString("title", ""));
+            if (title.isEmpty()) continue;
+            String genre = product.optString("ProductGenre", "");
+            games.add(new Game(productId, title, genre,
+                Collections.singletonList("Xbox Cloud Gaming"), CloudAvailability.AVAILABLE));
         }
         return Collections.unmodifiableList(games);
     }
