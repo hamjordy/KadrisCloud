@@ -1,0 +1,31 @@
+package nl.kadris.cloud.device;
+
+import org.junit.Test;
+import static org.junit.Assert.*;
+
+public class AnalogInputSummaryTest {
+    @Test public void reportsStickDirectionsAndTriggerValues() {
+        String summary = AnalogInputSummary.describe("Xbox Controller",
+            -0.8f, -0.9f, 0.7f, 0.8f, 0.5f, 1.0f);
+        assertTrue(summary.contains("Xbox Controller"));
+        assertTrue(summary.contains("Links: links / omhoog"));
+        assertTrue(summary.contains("Rechts: rechts / omlaag"));
+        assertTrue(summary.contains("L2: 50%"));
+        assertTrue(summary.contains("R2: 100%"));
+    }
+
+    @Test public void appliesDeadZoneToStickMovement() {
+        String summary = AnalogInputSummary.describe(null,
+            0.1f, -0.1f, 0f, 0.14f, 0f, 0f);
+        assertTrue(summary.contains("Onbekende controller"));
+        assertTrue(summary.contains("Links: midden / midden"));
+        assertTrue(summary.contains("Rechts: midden / midden"));
+    }
+
+    @Test public void clampsTriggerValues() {
+        String summary = AnalogInputSummary.describe("Pad",
+            0f, 0f, 0f, 0f, -0.5f, 1.5f);
+        assertTrue(summary.contains("L2: 0%"));
+        assertTrue(summary.contains("R2: 100%"));
+    }
+}
