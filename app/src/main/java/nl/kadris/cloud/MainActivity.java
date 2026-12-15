@@ -47,6 +47,10 @@ import nl.kadris.cloud.account.MicrosoftDeviceCodeClient;
 import nl.kadris.cloud.account.SecureTokenStore;
 import nl.kadris.cloud.account.OAuthTokenMetadata;
 import nl.kadris.cloud.account.XboxIdentityClient;
+import nl.kadris.cloud.device.DeviceProfile;
+import android.app.UiModeManager;
+import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -829,7 +833,15 @@ public final class MainActivity extends Activity {
     private void renderSettings() {
         pageHeading("Instellingen", "Voorkeuren en apparaatinformatie.");
         infoCard("APP-VERSIE", "Kadris Cloud 0.1.0", "Vroege ontwikkelversie. Nog niet geschikt als release.");
-        infoCard("APPARAAT", "Platform: Android", "TV- en telefoonindeling worden stapsgewijs getest.");
+        UiModeManager uiMode = (UiModeManager) getSystemService(UI_MODE_SERVICE);
+        boolean televisionMode = uiMode != null
+            && uiMode.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION;
+        boolean leanbackFeature = getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK);
+        DeviceProfile profile = DeviceProfile.create(televisionMode, leanbackFeature,
+            android.os.Build.MANUFACTURER, android.os.Build.MODEL, android.os.Build.VERSION.SDK_INT);
+        infoCard("APPARAATDETECTIE", profile.getFormFactor(), profile.getSummary());
+        infoCard("COMPATIBILITEIT", "Nog niet model-gevalideerd",
+            "Deze detectie herkent Android TV, maar bevestigt niet dat Xbox Cloud Gaming op dit specifieke tv-model, deze firmware of browser werkt.");
 
         String[] network = readNetworkStatus();
         infoCard("NETWERKDIAGNOSTIEK", network[0], network[1]);
