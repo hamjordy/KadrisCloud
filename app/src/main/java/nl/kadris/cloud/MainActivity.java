@@ -486,6 +486,11 @@ public final class MainActivity extends Activity {
             refresh.run();
         });
         card.addView(favorite, top(10));
+        Button launch = actionButton("OPEN XBOX CLOUD GAMING");
+        launch.setOnClickListener(v -> openXboxCloudForGame(game));
+        card.addView(launch, top(8));
+        card.addView(text("De officiële Xbox-omgeving opent; kies daar deze titel. Een directe gamelink is niet door Microsoft als publieke route bevestigd.",
+            12, MUTED, false), top(5));
         LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(-1, -2);
         cardParams.topMargin = dp(8);
         parent.addView(card, cardParams);
@@ -907,6 +912,13 @@ public final class MainActivity extends Activity {
         b.setOnFocusChangeListener((v, focused) ->
             b.setBackground(rounded(focused ? Color.rgb(160, 132, 255) : PURPLE, WHITE, 10)));
         return b;
+    }
+
+    private void openXboxCloudForGame(Game game) {
+        if (game == null) return;
+        Toast.makeText(this, "Xbox Cloud Gaming openen voor: " + game.getTitle(),
+            Toast.LENGTH_SHORT).show();
+        openXboxCloud();
     }
 
     private void openXboxCloud() {
