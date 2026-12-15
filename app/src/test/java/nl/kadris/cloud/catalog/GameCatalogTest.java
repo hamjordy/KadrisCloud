@@ -33,6 +33,38 @@ public class GameCatalogTest {
         assertTrue(GameCatalog.confirmedAvailable(Collections.emptyList()).isEmpty());
     }
 
+    @Test public void filterCombinesSearchAvailabilityAndPlatformCaseInsensitively() {
+        List<Game> games = Arrays.asList(
+            new Game("1", "Forza", "Racing", Arrays.asList("Android TV"), CloudAvailability.AVAILABLE),
+            new Game("2", "Forza Mobile", "Racing", Arrays.asList("Android Phone"), CloudAvailability.AVAILABLE),
+            new Game("3", "Forza Unknown", "Racing", Arrays.asList("Android TV"), CloudAvailability.UNKNOWN));
+        List<Game> filtered = GameCatalog.filter(games, "forza", CloudAvailability.AVAILABLE, "android tv");
+        assertEquals(1, filtered.size());
+        assertEquals("Forza", filtered.get(0).getTitle());
+    }
+
+    @Test public void filterWithUnknownAvailabilityDoesNotIncludeConfirmedAvailable() {
+        List<Game> games = Arrays.asList(
+            game("1", "Known", "Action", CloudAvailability.AVAILABLE),
+            game("2", "Unknown", "Action", CloudAvailability.UNKNOWN));
+        List<Game> filtered = GameCatalog.filter(games, "", CloudAvailability.UNKNOWN, null);
+        assertEquals(1, filtered.size());
+        assertEquals("Unknown", filtered.get(0).getTitle());
+    }
+
+    @Test public void filterResultsAreImmutableAndNullCatalogIsSafe() {
+        assertTrue(GameCatalog.filter(null, "", null, "").isEmpty());
+        List<Game> filtered = GameCatalog.filter(
+            Collections.singletonList(game("1", "Halo", "Shooter", CloudAvailability.UNKNOWN)),
+            "", null, null);
+        try {
+            filtered.clear();
+            fail("Expected immutable result");
+        } catch (UnsupportedOperationException expected) {
+            // Expected: callers cannot mutate catalog results.
+        }
+    }
+
     @Test public void blankTitleIsRejected() {
         try {
             game("1", "  ", "Action", CloudAvailability.UNKNOWN);
