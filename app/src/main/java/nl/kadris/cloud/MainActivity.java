@@ -59,6 +59,7 @@ public final class MainActivity extends Activity {
             View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
             | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
         if (state != null) selectedDestination = state.getInt("destination", 0);
+        restoreImportedCatalog();
         buildApplication();
     }
 
@@ -271,23 +272,52 @@ public final class MainActivity extends Activity {
                 || data == null || data.getData() == null) return;
         Uri uri = data.getData();
         try {
+            getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        } catch (SecurityException ignored) {
+            // Some document providers do not offer persistable grants; the current import can still work.
+        }
+        getSharedPreferences("kadris_catalog", MODE_PRIVATE).edit()
+            .putString("catalog_uri", uri.toString()).apply();
+        loadCatalogFromUri(uri, true);
+    }
+
+    private void restoreImportedCatalog() {
+        String savedUri = getSharedPreferences("kadris_catalog", MODE_PRIVATE)
+            .getString("catalog_uri", null);
+        if (savedUri == null || savedUri.trim().isEmpty()) return;
+        try {
+            loadCatalogFromUri(Uri.parse(savedUri), false);
+        } catch (Exception ignored) {
+            importedCatalog = null;
+        }
+    }
+
+    private void loadCatalogFromUri(Uri uri, boolean showResult) {
+        try {
             InputStream input = getContentResolver().openInputStream(uri);
             if (input == null) throw new java.io.IOException("Bestand kon niet worden geopend");
             importedCatalog = CatalogRepository.load(
                 new CsvCatalogProvider("Lokale CSV-import", input), System.currentTimeMillis());
-            if (importedCatalog.getState() == CatalogSnapshot.State.SOURCE_UNAVAILABLE) {
-                Toast.makeText(this, "CSV kon niet worden ingelezen. Controleer het CSV-formaat.",
-                    Toast.LENGTH_LONG).show();
-            } else {
-                Toast.makeText(this, importedCatalog.getGames().size() + " games ingelezen.",
-                    Toast.LENGTH_LONG).show();
+            if (showResult) {
+                if (importedCatalog.getState() == CatalogSnapshot.State.SOURCE_UNAVAILABLE) {
+                    Toast.makeText(this, "CSV kon niet worden ingelezen. Controleer het CSV-formaat.",
+                        Toast.LENGTH_LONG).show();
+                } else {
+                    Toast.makeText(this, importedCatalog.getGames().size() + " games ingelezen.",
+                        Toast.LENGTH_LONG).show();
+                }
             }
-            if (selectedDestination == 1) renderPage();
         } catch (Exception exception) {
             importedCatalog = null;
-            Toast.makeText(this, "CSV-import mislukt: " + exception.getMessage(),
-                Toast.LENGTH_LONG).show();
-            if (selectedDestination == 1) renderPage();
+            getSharedPreferences("kadris_catalog", MODE_PRIVATE).edit()
+                .remove("catalog_uri").apply();
+            if (showResult) {
+                Toast.makeText(this, "CSV-import mislukt: " + exception.getMessage(),
+                    Toast.LENGTH_LONG).show();
+            }
+        }
+        if (selectedDestination == 1 || selectedDestination == 2 || selectedDestination == 3) {
+            renderPage();
         }
     }
 
