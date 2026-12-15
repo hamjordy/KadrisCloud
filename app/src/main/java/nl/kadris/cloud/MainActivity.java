@@ -546,8 +546,13 @@ public final class MainActivity extends Activity {
                 ? (gamertag.isEmpty() ? "Xbox User + XSTS-token verkregen" : "Gamertag: " + gamertag)
                 : connected ? "Xbox-uitwisseling nog niet bevestigd" : "Niet gekoppeld",
             xboxIdentityConnected
-                ? "Xbox-identiteit is via Xbox-services bevestigd. Dit XSTS-token is nog geen xCloud-streamtoken en bevestigt geen Game Pass-recht."
-                : "De extra Xbox User Token- en XSTS-uitwisseling moet nog slagen.");
+                ? "Xbox-identiteit bevestigd. Dit algemene XSTS-token bewijst nog geen xCloud-toegang."
+                : "De Xbox User Token- en XSTS-uitwisseling moet nog slagen.");
+        boolean cloudXstsReady = store.hasExperimentalCloudXstsToken();
+        infoCard("XCLOUD-AUTORISATIE (EXPERIMENTEEL)", cloudXstsReady
+                ? "GSSV XSTS-token opgeslagen"
+                : "Nog niet bevestigd",
+            "Dit is een niet-officieel gedocumenteerde protocolstap. Zelfs een verkregen GSSV-token is nog geen streamtoken of bewijs van Game Pass-rechten.");
         if (!connected) {
             Button signIn = actionButton("AANMELDEN VIA TELEFOON");
             signIn.setOnClickListener(v -> beginMicrosoftSignIn());
@@ -649,7 +654,15 @@ public final class MainActivity extends Activity {
                             tokenStore.saveXboxIdentity(xbox.getUserToken(), xbox.getXstsToken(),
                                 xbox.getUserHash(), xbox.getGamertag(), xbox.getXuid());
                             xboxIdentityReady = true;
-                            xboxIdentityMessage = "Xbox-identiteit bevestigd. Cloudstreamingrechten zijn nog niet gecontroleerd.";
+                            xboxIdentityMessage = "Xbox-identiteit bevestigd. Extra xCloud-autorisatie wordt experimenteel getest.";
+                            try {
+                                String cloudXsts = new XboxIdentityClient()
+                                    .requestExperimentalCloudXsts(xbox.getUserToken());
+                                tokenStore.saveExperimentalCloudXstsToken(cloudXsts);
+                                xboxIdentityMessage = "Xbox-identiteit en experimentele GSSV-autorisatie verkregen; streamtoegang nog niet bevestigd.";
+                            } catch (Exception cloudAuthError) {
+                                // Keep ordinary Xbox identity; GSSV authorization remains explicitly unconfirmed.
+                            }
                         } catch (Exception xboxError) {
                             // Keep Microsoft identity, but never mislabel the Xbox account as linked.
                         }
