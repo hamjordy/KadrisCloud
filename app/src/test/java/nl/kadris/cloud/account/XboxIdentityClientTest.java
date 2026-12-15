@@ -7,15 +7,15 @@ import static org.junit.Assert.*;
 public class XboxIdentityClientTest {
     @Test public void parsesXboxUserTokenAndHash() throws Exception {
         XboxIdentityClient.XboxUserToken result = XboxIdentityClient.parseUserToken(
-            new JSONObject("{\\"Token\\":\\"user-token\\",\\"DisplayClaims\\":{\\"xui\\":[{\\"uhs\\":\\"hash123\\"}]}}"));
+            new JSONObject("{\"Token\":\"user-token\",\"DisplayClaims\":{\"xui\":[{\"uhs\":\"hash123\"}]}}"));
         assertEquals("user-token", result.token);
         assertEquals("hash123", result.userHash);
     }
 
     @Test public void parsesXstsIdentityClaims() throws Exception {
         XboxIdentityClient.IdentityResult result = XboxIdentityClient.parseIdentityResult("user-token",
-            new JSONObject("{\\"Token\\":\\"xsts-token\\",\\"DisplayClaims\\":{\\"xui\\":[{"
-                + "\\"uhs\\":\\"hash123\\",\\"gtg\\":\\"PlayerOne\\",\\"xid\\":\\"12345\\"}]}}"));
+            new JSONObject("{\"Token\":\"xsts-token\",\"DisplayClaims\":{\"xui\":[{"
+                + "\"uhs\":\"hash123\",\"gtg\":\"PlayerOne\",\"xid\":\"12345\"}]}}"));
         assertEquals("xsts-token", result.getXstsToken());
         assertEquals("hash123", result.getUserHash());
         assertEquals("PlayerOne", result.getGamertag());
@@ -24,7 +24,7 @@ public class XboxIdentityClientTest {
 
     @Test(expected = IllegalArgumentException.class)
     public void rejectsUserResponseWithoutHash() throws Exception {
-        XboxIdentityClient.parseUserToken(new JSONObject("{\\"Token\\":\\"user-token\\"}"));
+        XboxIdentityClient.parseUserToken(new JSONObject("{\"Token\":\"user-token\"}"));
     }
 
     @Test(expected = IllegalArgumentException.class)
