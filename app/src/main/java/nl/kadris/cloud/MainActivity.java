@@ -127,8 +127,10 @@ public final class MainActivity extends Activity {
             String deviceName = device == null ? null : device.getName();
             boolean gamepad = device != null && (device.supportsSource(InputDevice.SOURCE_GAMEPAD)
                 || device.supportsSource(InputDevice.SOURCE_JOYSTICK));
-            inputEventFeedback.setText(InputEventSummary.describe(
-                KeyEvent.keyCodeToString(event.getKeyCode()), deviceName, gamepad));
+            String inputSummary = InputEventSummary.describe(
+                KeyEvent.keyCodeToString(event.getKeyCode()), deviceName, gamepad);
+            String mappedAction = nl.kadris.cloud.device.ControllerInputMapper.describe(event.getKeyCode());
+            inputEventFeedback.setText(inputSummary + " • Actie: " + mappedAction);
         }
         return handled;
     }
