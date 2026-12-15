@@ -368,6 +368,8 @@ public final class MainActivity extends Activity {
         Button launch = actionButton("OPEN XBOX CLOUD GAMING");
         launch.setOnClickListener(v -> openXboxCloud());
         hero.addView(launch, top(16));
+        hero.addView(text("TIP VOOR JE CONTROLLER", 11, PURPLE, true), top(14));
+        hero.addView(text("Verbind je Bluetooth- of USB-controller eerst met je tv. Daarna opent Kadris de officiële Xbox-route. De Xbox-app of ondersteunde browser verwerkt de gameplay-invoer; Kadris stuurt zelf geen knoppen naar de stream.", 13, MUTED, false), top(5));
         LinearLayout.LayoutParams heroParams = new LinearLayout.LayoutParams(-1, -2);
         heroParams.topMargin = dp(22);
         content.addView(hero, heroParams);
